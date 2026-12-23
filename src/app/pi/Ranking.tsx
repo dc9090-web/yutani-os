@@ -38,9 +38,17 @@ export function useRanking<T>(rows: T[], figures: Figures<T>, initial: string, t
   return { shown: all ? sorted : sorted.slice(0, top), header, showAll };
 }
 
-/** The asterisk of a figure that rests on the assumed extraction rate; an empty slot for any other. */
+/** The asterisk of a figure that rests on an assumption; an empty slot for any other. */
+export function Mark({ on }: { on: boolean }) {
+  return <span className="pi-asterisk">{on ? "*" : ""}</span>;
+}
+
+/** What the asterisk means under "Where", whose figures lose it only once rate and tax were both read in-game. */
+export const ASSUMED_NOTE = "* rests on an assumed extraction rate or customs tax";
+
+/** The asterisk of a figure that rests on the assumed extraction rate. */
 export function RateMark({ assumptions }: { assumptions: Assumption[] }) {
-  return <span className="pi-asterisk">{assumptions.includes("rate") ? "*" : ""}</span>;
+  return <Mark on={assumptions.includes("rate")} />;
 }
 
 /** ISK, a loss in the "bad" colour, marked when it rests on the assumed extraction rate. */

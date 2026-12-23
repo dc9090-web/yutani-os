@@ -6,7 +6,7 @@ import { SetupPanel } from "../../src/app/pi/SetupPanel.js";
 import { indexProducts } from "../../src/lib/pi/planner/fit.js";
 import { DEFAULT_SETTINGS } from "../../src/lib/pi/planner/settings.js";
 import { buildTables } from "../../src/lib/pi/planner/view.js";
-import type { PiPrice, PlannerCharacter } from "../../src/lib/pi/types.js";
+import type { PiObservations, PiPrice, PlannerCharacter } from "../../src/lib/pi/types.js";
 import { marketData, PA, PB, PC, PRODUCTS, SP2, withPrices, XAB, XAC } from "../pi/planner/fixtures.js";
 
 const characters: PlannerCharacter[] = [
@@ -26,7 +26,9 @@ const priced = (over: Record<number, Partial<PiPrice>> = {}) => marketData(withP
 const market = priced();
 
 const KEY = "pi.planner";
-const show = (data = market) => render(<PiPlanner market={data} characters={characters} />);
+/** The tests of the systems have a map: see `pi/`. */
+const noMap = { systems: [], observations: { planets: [], resources: [] } as PiObservations };
+const show = (data = market) => render(<PiPlanner market={data} characters={characters} {...noMap} />);
 const setups = () => screen.getByRole("table", { name: "What to make" });
 const chains = () => screen.getByRole("table", { name: "Make it all yourself" });
 const bodyRows = (table: HTMLElement) => within(table).getAllByRole("row").slice(1);
@@ -308,7 +310,7 @@ describe("PiPlanner", () => {
   });
 
   it("explains why nobody is selected by default", () => {
-    render(<PiPlanner market={market} characters={[characters[2]!]} />);
+    render(<PiPlanner market={market} characters={[characters[2]!]} {...noMap} />);
     expect(screen.getByText("No character has Command Center Upgrades IV or higher yet. Tick a character to plan for them.")).toBeInTheDocument();
     expect(screen.queryByText("Select at least one character to rank setups.")).toBeNull();
     const cara = screen.getByRole("checkbox", { name: /^Cara/ });
@@ -328,7 +330,7 @@ describe("PiPlanner", () => {
   });
 
   it("leaves no empty footer under an empty table", () => {
-    render(<PiPlanner market={market} characters={[{ ...characters[2]!, ccLevel: 0 }]} />);
+    render(<PiPlanner market={market} characters={[{ ...characters[2]!, ccLevel: 0 }]} {...noMap} />);
     fireEvent.click(screen.getByRole("checkbox", { name: /^Cara/ }));
     expect(screen.getByText("No setup fits the command centre.")).toBeInTheDocument();
     expect(screen.getByText("No product can be made and priced this way.")).toBeInTheDocument();
@@ -385,6 +387,17 @@ describe("PiPlanner", () => {
     expect(profitOf(bodyRows(setups())[0]!)).toBe("4.93M");
   });
 
+  it.each(["", "0", "13", "2.5"])("searches as far as the last valid distance while the field holds %j", (value) => {
+    show();
+    const within = screen.getByLabelText("Search within");
+    expect(within).toHaveValue(6);
+    expect(within).toHaveAccessibleDescription("jumps of Jita");
+    fireEvent.change(within, { target: { value: "8" } });
+    fireEvent.change(within, { target: { value } });
+    expect(within).toHaveAttribute("aria-invalid", "true");
+    expect(stored().maxJumps).toBe(8);
+  });
+
   it("still lists setups that lose money", () => {
     show(priced({
       [PA]: { sellPercentile: 450, buyPercentile: 1 }, [PB]: { sellPercentile: 450, buyPercentile: 1 }, [PC]: { sellPercentile: 450, buyPercentile: 1 },
@@ -411,7 +424,7 @@ describe("PiPlanner", () => {
   it("applies stored settings after mount, while the server renders the defaults", () => {
     localStorage.setItem(KEY, '{"selling":"orders"}');
     const page = document.createElement("div");
-    page.innerHTML = renderToString(<PiPlanner market={market} characters={characters} />);
+    page.innerHTML = renderToString(<PiPlanner market={market} characters={characters} {...noMap} />);
     expect(within(page).getByRole("radio", { name: "Instant" })).toHaveAttribute("checked");
     expect(within(page).getByRole("radio", { name: "Orders" })).not.toHaveAttribute("checked");
     show();

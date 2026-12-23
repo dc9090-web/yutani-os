@@ -1,0 +1,66 @@
+// What the tests of the Planner tab's "Where" section share: a small map, and a stand-in for the endpoint.
+import { vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { PiPlanner } from "../../../src/app/pi/PiPlanner.js";
+import type { ObservationWrite } from "../../../src/lib/pi/planner/observations.js";
+import type { PiObservations, PiSystem } from "../../../src/lib/pi/types.js";
+import {
+  lowsecSystem, marketData, PA, PB, PC, PLANET_AB, PLANET_C, plannerCharacter, PRODUCTS, SP2, withPrices, XAB, XAC,
+} from "../../pi/planner/fixtures.js";
+
+export const KEY = "pi.planner";
+export const NO_OBSERVATIONS: PiObservations = { planets: [], resources: [] };
+
+/** Processed C sells for less than its export tax, so a Gas planet never makes a profit. */
+export const market = marketData(withPrices(PRODUCTS, {
+  [PA]: { sellPercentile: 450, buyPercentile: 400 },
+  [PB]: { sellPercentile: 450, buyPercentile: 390 },
+  [PC]: { sellPercentile: 450, buyPercentile: 10 },
+  [XAB]: { sellPercentile: 11_700, buyPercentile: 11_000 },
+  [XAC]: { sellPercentile: 11_000, buyPercentile: 10_000 },
+  [SP2]: { sellPercentile: 62_000, buyPercentile: 60_000 },
+}));
+
+const near = (id: number, name: string, types: number[], over: Partial<PiSystem>): PiSystem => ({ ...lowsecSystem(id, types), name, ...over });
+/** By score: Rich (three Barren), Middle (two), Poor (one), Dry (no profit at all). Remote is out of the default range. */
+export const systems: PiSystem[] = [
+  near(3, "Poor", [PLANET_AB], { security: 0.44, jumps: 3, lowsecJumps: 1 }),
+  near(4, "Dry", [PLANET_C], { security: 0.1, jumps: 4, lowsecJumps: 2 }),
+  near(2, "Middle", [PLANET_AB, PLANET_AB], { security: 0.2, jumps: 5, lowsecJumps: 3 }),
+  near(1, "Rich", [PLANET_AB, PLANET_C, PLANET_AB, PLANET_AB], { security: 0.3, jumps: 6, lowsecJumps: 2 }),
+  near(5, "Remote", Array<number>(5).fill(PLANET_AB), { jumps: 9, lowsecJumps: 5 }),
+];
+
+export function show({ map = systems, observations = NO_OBSERVATIONS }: { map?: PiSystem[]; observations?: PiObservations } = {}) {
+  return render(<PiPlanner market={market} characters={[plannerCharacter(1, "Alice")]} systems={map} observations={observations} />);
+}
+
+export const where = () => screen.getByRole("table", { name: "Where" });
+export const bodyRows = (table: HTMLElement) => within(table).getAllByRole("row").slice(1);
+export const nameOfRow = (row: HTMLElement) => row.querySelector(".pi-row-button")!.textContent;
+export const names = () => bodyRows(where()).map(nameOfRow);
+export const systemRow = (name: string) => bodyRows(where()).find((r) => nameOfRow(r) === name)!;
+export const cell = (row: HTMLElement, label: string) => row.querySelector(`[data-label="${label}"]`)!.textContent;
+export const stored = () => JSON.parse(localStorage.getItem(KEY)!) as { systemIds: number[]; maxJumps: number };
+
+/** `fetch` as the endpoint answers it: keeps each write and returns everything kept. */
+export function stubEndpoint() {
+  let kept = NO_OBSERVATIONS;
+  const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+    const w = JSON.parse(String(init.body)) as ObservationWrite;
+    const { planetId } = w;
+    kept = w.kind === "planet"
+      ? { ...kept, planets: [...kept.planets.filter((p) => p.planetId !== planetId), ...(w.value ? [{ planetId, ...w.value }] : [])] }
+      : {
+        ...kept,
+        resources: [
+          ...kept.resources.filter((r) => r.planetId !== planetId || r.typeId !== w.typeId),
+          ...(w.value ? [{ planetId, typeId: w.typeId, ...w.value }] : []),
+        ],
+      };
+    return Response.json(kept);
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+export const bodyOf = (fetch: ReturnType<typeof stubEndpoint>, call = 0) => JSON.parse(String(fetch.mock.calls[call]![1].body)) as unknown;

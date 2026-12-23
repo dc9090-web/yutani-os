@@ -5,9 +5,11 @@ import type { PiMarketData, PiPrice, PlannerCharacter } from "../types.js";
 import { rankChains, type ChainResult } from "./chains.js";
 import { brokerFee, highsecRate, programFactor, salesTax } from "./fees.js";
 import { indexProducts } from "./fit.js";
+import type { ObservationIndex } from "./observations.js";
 import { RATE_REFERENCE_DAYS } from "./rules.js";
-import type { PlannerSettings } from "./settings.js";
+import { MAX_SYSTEMS, type PlannerSettings } from "./settings.js";
 import { economicsFor, evaluateSetup, listSetups, type Assumption, type SetupResult } from "./setups.js";
+import type { PlannerContext, SystemScore } from "./systems.js";
 
 /** Command Center Upgrades from which a character is selected until the user chooses. */
 export const DEFAULT_MIN_LEVEL = 4;
@@ -77,6 +79,28 @@ export function buildTables(
   setups.sort((a, b) => b.profit - a.profit);
   const ranked = rankChains(index, market, eco.extract, eco.factory);
   return { setups, skippedForPrice, chains: ranked.chains, chainsSkippedForPrice: ranked.skippedForPrice, owner };
+}
+
+/** What systems are scored with: the same owner and seller as the tables. Null when nobody is selected. */
+export function buildContext(
+  market: PiMarketData,
+  selected: PlannerCharacter[],
+  seller: PlannerCharacter | null,
+  settings: PlannerSettings,
+  obs: ObservationIndex,
+): PlannerContext | null {
+  const owner = ownerOf(selected);
+  if (owner === null || seller === null) return null;
+  return { data: market, index: indexProducts(market.products), settings, seller, owner, obs };
+}
+
+/** The settings with a system ticked, last in the order, or unticked. Ticked systems that are out of
+ *  range are kept for when the search widens again, unless their places are needed. */
+export function toggleSystem(settings: PlannerSettings, id: number, inRange: SystemScore[]): PlannerSettings {
+  const { systemIds } = settings;
+  if (systemIds.includes(id)) return { ...settings, systemIds: systemIds.filter((s) => s !== id) };
+  const kept = systemIds.length < MAX_SYSTEMS ? systemIds : systemIds.filter((s) => inRange.some(({ system }) => system.id === s));
+  return { ...settings, systemIds: [...kept, id].slice(0, MAX_SYSTEMS) };
 }
 
 const ASSUMPTION_ORDER: readonly Assumption[] = ["lowsecTax", "rate", "highsecTax"];

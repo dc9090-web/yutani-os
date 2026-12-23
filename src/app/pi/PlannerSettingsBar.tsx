@@ -13,7 +13,7 @@ const SELLING: { id: PlannerSettings["selling"]; label: string }[] = [
   { id: "instant", label: "Instant" }, { id: "orders", label: "Orders" },
 ];
 
-type NumberKey = "resetDays" | "lowsecRate" | "lowsecTax" | "highsecOwnerTax";
+type NumberKey = "resetDays" | "lowsecRate" | "lowsecTax" | "highsecOwnerTax" | "maxJumps";
 
 /**
  * One number of the settings. What is typed is applied as soon as it is valid; until then the last valid
@@ -167,6 +167,7 @@ export function PlannerSettingsBar({ settings, characters, selected, onChange, o
           <NumberField {...field} name="lowsecRate" label="Low-sec extraction rate" unit={`per head per hour at a ${RATE_REFERENCE_DAYS}-day program`} assumed />
           <NumberField {...field} name="lowsecTax" label="Low-sec customs tax" unit="%" assumed percent />
           <NumberField {...field} name="highsecOwnerTax" label="High-sec owner tax" unit="%" assumed percent />
+          <NumberField {...field} name="maxJumps" label="Search within" unit="jumps of Jita" />
         </div>
       </Fragment>
       <div className="pi-field">

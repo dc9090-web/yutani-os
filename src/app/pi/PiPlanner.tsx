@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { indexProducts } from "../../lib/pi/planner/fit.js";
+import { indexObservations } from "../../lib/pi/planner/observations.js";
 import { DEFAULT_SETTINGS, parseSettings, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import type { Assumption } from "../../lib/pi/planner/setups.js";
-import { assumptionText, buildTables, DEFAULT_MIN_LEVEL, selectedCharacters, sellerOf } from "../../lib/pi/planner/view.js";
-import type { PiMarketData, PlannerCharacter } from "../../lib/pi/types.js";
+import { chosenSystems, scoreSystems } from "../../lib/pi/planner/systems.js";
+import { assumptionText, buildContext, buildTables, DEFAULT_MIN_LEVEL, selectedCharacters, sellerOf, toggleSystem } from "../../lib/pi/planner/view.js";
+import type { PiMarketData, PiObservations, PiSystem, PlannerCharacter } from "../../lib/pi/types.js";
 import { roman } from "../../lib/view/format.js";
 import { ChainsTable } from "./ChainsTable.js";
 import { isDocked, usePanel } from "./PanelShell.js";
@@ -13,6 +15,9 @@ import { PlannerSettingsBar } from "./PlannerSettingsBar.js";
 import { ChainPanel, SetupPanel } from "./SetupPanel.js";
 import { SetupsTable } from "./SetupsTable.js";
 import { forget, store, storedJson } from "./storage.js";
+import { SystemPlanets } from "./SystemPlanets.js";
+import { SystemsTable } from "./SystemsTable.js";
+import { useObservations } from "./use-observations.js";
 
 const SETTINGS_KEY = "pi.planner";
 
@@ -20,13 +25,23 @@ const SETTINGS_KEY = "pi.planner";
 type Open = { setup: string } | { chain: number };
 
 /**
- * The PI page's Planner tab: the settings, every way to run one planet ranked by profit, and what the
- * same products earn when nothing is bought. The settings are remembered in the browser and, like the
+ * The PI page's Planner tab: the settings, every way to run one planet ranked by profit, what the same
+ * products earn when nothing is bought, and the low-sec systems to extract in. The settings are remembered in the browser and, like the
  * Market tab's, read after hydration, so the first client render matches the server's.
  */
-export function PiPlanner({ market, characters }: { market: PiMarketData; characters: PlannerCharacter[] }) {
+export function PiPlanner({ market, characters, systems, observations: loaded }: {
+  market: PiMarketData;
+  characters: PlannerCharacter[];
+  /** Within the widest search distance; empty until the map is imported. */
+  systems: PiSystem[];
+  /** The readings stored when the page was loaded. */
+  observations: PiObservations;
+}) {
   const [settings, setSettings] = useState<PlannerSettings>(DEFAULT_SETTINGS);
   const { selected: open, select, opener, close } = usePanel<Open>();
+  /** The system whose planets are listed. */
+  const [systemId, setSystemId] = useState<number | null>(null);
+  const { observations, save } = useObservations(loaded);
 
   useEffect(() => { setSettings(parseSettings(storedJson(SETTINGS_KEY))); }, []);
 
@@ -36,23 +51,26 @@ export function PiPlanner({ market, characters }: { market: PiMarketData; charac
 
   const index = useMemo(() => indexProducts(market.products), [market]);
   const selected = useMemo(() => selectedCharacters(characters, settings), [characters, settings]);
-  const tables = useMemo(
-    () => buildTables(market, selected, sellerOf(selected, settings), settings),
-    [market, selected, settings],
-  );
+  const seller = sellerOf(selected, settings);
+  const tables = useMemo(() => buildTables(market, selected, seller, settings), [market, selected, seller, settings]);
+  const obs = useMemo(() => indexObservations(observations), [observations]);
+  const context = useMemo(() => buildContext(market, selected, seller, settings, obs), [market, selected, seller, settings, obs]);
+  const scored = useMemo(() => (context === null ? [] : scoreSystems(systems, context)), [systems, context]);
+  const chosen = useMemo(() => chosenSystems(scored, settings), [scored, settings]);
 
   if (market.products.length === 0) return <PiLoading />;
 
   const change = (next: PlannerSettings) => {
     setSettings(next);
     store(SETTINGS_KEY, JSON.stringify(next));
-    // With nobody left there are no rows; the panel must not come back with the next character.
-    if (selectedCharacters(characters, next).length === 0) select(null);
+    // With nobody left there are no rows; what was open must not come back with the next character.
+    if (selectedCharacters(characters, next).length === 0) { select(null); setSystemId(null); }
   };
   const reset = () => {
     setSettings(DEFAULT_SETTINGS);
     forget(SETTINGS_KEY);
     select(null);
+    setSystemId(null);
   };
 
   const { planetTypes } = market;
@@ -61,6 +79,7 @@ export function PiPlanner({ market, characters }: { market: PiMarketData; charac
   const chainId = open !== null && "chain" in open ? open.chain : null;
   const setup = setups.find((s) => s.spec.id === setupId);
   const chain = chains.find((c) => c.productId === chainId);
+  const system = scored.find((s) => s.system.id === systemId);
   const assumes = (assumptions: Assumption[]) => (owner === null ? "" : assumptionText(assumptions, settings, owner));
 
   return (
@@ -82,6 +101,16 @@ export function PiPlanner({ market, characters }: { market: PiMarketData; charac
             chains={chains} skippedForPrice={chainsSkippedForPrice} index={index}
             selectedId={chainId} opener={opener} onSelect={(id) => select(id === chainId ? null : { chain: id })}
           />
+          <SystemsTable
+            systems={systems} scored={scored} chosen={chosen} settings={settings} planetTypes={planetTypes}
+            selectedId={systemId} onSelect={(id) => setSystemId(id === systemId ? null : id)}
+            onToggle={(id) => change(toggleSystem(settings, id, scored))}
+          />
+          {system === undefined ? null : (
+            <SystemPlanets
+              key={system.system.id} scored={system} market={market} index={index} observations={observations} onSave={save}
+            />
+          )}
         </>
       )}
       {setup === undefined ? null : (

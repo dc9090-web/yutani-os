@@ -24,7 +24,7 @@ export interface PlannerSettings {
   systemIds: number[];
 }
 
-const MAX_SYSTEMS = 10;
+export const MAX_SYSTEMS = 10;
 
 export const DEFAULT_SETTINGS: PlannerSettings = {
   resetDays: 3,

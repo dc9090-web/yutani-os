@@ -647,6 +647,31 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-ranking-foot { align-items: center; }
 .pi-foot p { margin: 0; }
 .pi-stages { margin: 0; padding: 0; list-style: none; }
+/* The Planner tab: systems, and what the owner read on their planets */
+.pi-use { width: 32px; }
+.pi-product .yo-tag { margin-left: 4px; }
+/* Selecting a system shows the head of its list and the first planets, and keeps the table in view. */
+.pi-system .yo-card-head { scroll-margin: 80px 0 320px; }
+.pi-character input:disabled { cursor: not-allowed; }
+.pi-row.is-planet { cursor: default; }
+.pi-row.is-planet:hover { background: transparent; }
+.pi-row.is-planet > th { padding-top: 12px; padding-bottom: 4px; border: 0; font: 500 13.5px/1.4 var(--yo-font-ui); letter-spacing: normal; text-transform: none; color: var(--yo-text); }
+.pi-row.is-planet > td { padding-top: 12px; border: 0; }
+.pi-observations-row > td { height: auto; padding: 4px 8px 16px; }
+.pi-observations { display: flex; flex-wrap: wrap; gap: 16px 40px; }
+.pi-office { flex: 0 0 190px; display: flex; flex-direction: column; gap: 4px; }
+.pi-readings { flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pi-reading { display: grid; grid-template-columns: minmax(130px, 170px) 110px 72px 124px minmax(0, 1fr); align-items: center; gap: 4px 12px; }
+.pi-reading-head .yo-label { margin: 0; white-space: nowrap; }
+.pi-reading > .pi-reading-name:not(.yo-label) { font-size: 13px; color: var(--yo-text-2); }
+.pi-reading-note { margin: 0; font-size: 12.5px; color: var(--yo-text-muted); }
+.pi-reading-note.yo-bad { color: var(--yo-bad); }
+/* A second note goes under the first, not under the resource's name. */
+.pi-reading-note ~ .pi-reading-note { grid-column: 2 / -1; }
+.pi-observations .yo-input { height: 36px; min-width: 0; font-family: var(--yo-font-mono); font-size: 13px; }
+.pi-observations .yo-input[aria-invalid] { border-color: var(--yo-bad); outline-color: var(--yo-bad); }
+.pi-observations .yo-input:disabled { color: var(--yo-text-muted); background: var(--yo-surface-sunken); }
+.pi-observations [aria-busy] { opacity: 0.6; }
 @media (min-width: 761px) {
   /* Room for the header's mark, as the asterisk leaves in a money column. */
   .pi-table td.pi-num:not(:has(.pi-asterisk)) { padding-right: 22px; }
@@ -692,6 +717,21 @@ a:not([class]):hover { color: var(--yo-text); }
   .pi-table .pi-num.pi-haul { order: 6; }
   .pi-table td.pi-num:not(.pi-main)[data-label]::before { content: attr(data-label) " "; font-family: var(--yo-font-ui); color: var(--yo-text-label); }
   .pi-num:not(.pi-main) .pi-asterisk { width: auto; }
+  /* The tick box goes before the system's name. */
+  .pi-table .pi-use { order: 0; width: auto; }
+  .is-systems .pi-row { padding-left: 8px; }
+  .pi-table.is-systems .pi-from { flex-basis: 100%; }
+  /* Nothing to sort by, so no header is left. */
+  .is-planets thead { display: none; }
+  .pi-row.is-planet { border-bottom: 0; }
+  .is-planet .pi-from::before { content: "Best setup "; color: var(--yo-text-label); }
+  .pi-row.is-planet > th { display: block; padding: 0; }
+  .pi-row.is-planet > td { padding: 0; }
+  .pi-observations-row { display: block; padding-bottom: 16px; border-bottom: 1px solid var(--yo-border-row); }
+  .pi-observations-row > td { display: block; }
+  .pi-office { flex: 1 1 100%; flex-flow: row wrap; align-items: flex-end; gap: 4px 20px; }
+  .pi-reading { grid-template-columns: 1fr 72px 1fr; }
+  .pi-reading-name, .pi-reading-note, .pi-reading-note ~ .pi-reading-note { grid-column: 1 / -1; }
 }
 
 /* ---------- Ships (Ships.dc.html, Panels layout) ---------- */
