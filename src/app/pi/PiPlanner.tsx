@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { indexProducts } from "../../lib/pi/planner/fit.js";
 import { DEFAULT_SETTINGS, parseSettings, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import type { Assumption } from "../../lib/pi/planner/setups.js";
-import { assumptionText, buildTables, selectedCharacters, sellerOf } from "../../lib/pi/planner/view.js";
+import { assumptionText, buildTables, DEFAULT_MIN_LEVEL, selectedCharacters, sellerOf } from "../../lib/pi/planner/view.js";
 import type { PiMarketData, PlannerCharacter } from "../../lib/pi/types.js";
+import { roman } from "../../lib/view/format.js";
 import { ChainsTable } from "./ChainsTable.js";
 import { isDocked, usePanel } from "./PanelShell.js";
 import { PiLoading } from "./PiLoading.js";
@@ -51,6 +52,7 @@ export function PiPlanner({ market, characters }: { market: PiMarketData; charac
   const reset = () => {
     setSettings(DEFAULT_SETTINGS);
     forget(SETTINGS_KEY);
+    select(null);
   };
 
   const { planetTypes } = market;
@@ -64,7 +66,13 @@ export function PiPlanner({ market, characters }: { market: PiMarketData; charac
   return (
     <>
       <PlannerSettingsBar settings={settings} characters={characters} selected={selected} onChange={change} onReset={reset} />
-      {owner === null ? <p className="yo-empty">Select at least one character to rank setups.</p> : (
+      {owner === null ? (
+        <p className="yo-empty">
+          {settings.characterIds === null
+            ? `No character has Command Center Upgrades ${roman(DEFAULT_MIN_LEVEL)} or higher yet. Tick a character to plan for them.`
+            : "Select at least one character to rank setups."}
+        </p>
+      ) : (
         <>
           <SetupsTable
             setups={setups} skippedForPrice={skippedForPrice} index={index} planetTypes={planetTypes}
@@ -83,7 +91,10 @@ export function PiPlanner({ market, characters }: { market: PiMarketData; charac
         />
       )}
       {chain === undefined ? null : (
-        <ChainPanel chain={chain} index={index} planetTypes={planetTypes} assumes={assumes(chain.assumptions)} onClose={close} />
+        <ChainPanel
+          chain={chain} index={index} planetTypes={planetTypes} selling={settings.selling}
+          assumes={assumes(chain.assumptions)} onClose={close}
+        />
       )}
     </>
   );

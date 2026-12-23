@@ -22,8 +22,8 @@ export function setupFrom(spec: SetupSpec, index: ProductIndex, planetTypes: PiP
   return PI_TIER_LABELS.slice(tier - (spec.depth ?? 1), tier + 1).join(" → ").toLowerCase();
 }
 
-/** "24,077 m³ in · 5,940 m³ out"; an extraction planet only hauls out. */
+/** "24,077 m³ in · 5,940 m³ out"; an extraction planet only hauls out. Breaks only after the dot. */
 export function haulText({ spec, haulInM3, haulOutM3 }: SetupResult): string {
-  const out = `${grouped(Math.round(haulOutM3))} m³ out`;
-  return spec.kind === "extract" ? out : `${grouped(Math.round(haulInM3))} m³ in · ${out}`;
+  const out = `${grouped(Math.round(haulOutM3))}\u00a0m³\u00a0out`;
+  return spec.kind === "extract" ? out : `${grouped(Math.round(haulInM3))}\u00a0m³\u00a0in\u00a0· ${out}`;
 }

@@ -10,7 +10,7 @@ import type { PlannerSettings } from "./settings.js";
 import { economicsFor, evaluateSetup, listSetups, type Assumption, type SetupResult } from "./setups.js";
 
 /** Command Center Upgrades from which a character is selected until the user chooses. */
-const DEFAULT_MIN_LEVEL = 4;
+export const DEFAULT_MIN_LEVEL = 4;
 
 export function selectedCharacters(all: PlannerCharacter[], settings: PlannerSettings): PlannerCharacter[] {
   const ids = settings.characterIds;

@@ -640,7 +640,7 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-row { cursor: pointer; }
 .pi-row:hover { background: var(--yo-surface-open); }
 .pi-row[data-selected] { background: var(--yo-surface-control); box-shadow: inset 2px 0 var(--yo-accent); }
-.pi-product .pi-icon { display: inline-block; margin-right: 10px; vertical-align: middle; }
+.pi-product-name { display: flex; align-items: center; gap: 10px; }
 .pi-row-button { padding: 4px 0; border: 0; background: transparent; color: var(--yo-text); font: inherit; text-align: left; vertical-align: middle; cursor: pointer; }
 .pi-only { display: block; font-size: 12px; color: var(--yo-text-label); }
 .pi-kind, .pi-from { color: var(--yo-text-muted); }
@@ -650,7 +650,22 @@ a:not([class]):hover { color: var(--yo-text); }
 @media (min-width: 761px) {
   /* Room for the header's mark, as the asterisk leaves in a money column. */
   .pi-table td.pi-num:not(:has(.pi-asterisk)) { padding-right: 22px; }
-  .pi-product { white-space: nowrap; }
+}
+/* Not enough room for one line a row: headers and cells wrap, so every column stays in view. */
+@media (min-width: 761px) and (max-width: 1359px) {
+  .pi-table th, .pi-table td { padding-left: 6px; padding-right: 6px; }
+  .pi-table th, .pi-table td.pi-haul { white-space: normal; }
+  /* The mark sits in the padding, so it never takes a line of its own. */
+  .pi-table td.pi-haul { padding-right: 20px; }
+  .pi-haul .pi-asterisk { margin-right: -14px; }
+  .pi-sort { text-align: inherit; }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .pi-table .pi-cost { display: none; }
+}
+@media (min-width: 761px) and (max-width: 859px) {
+  .pi-table th, .pi-table td { padding-left: 4px; padding-right: 4px; }
+  .pi-product .pi-icon { display: none; }
 }
 @media (min-width: 900px) {
   .pi-ranking:has(~ .pi-panel) .pi-row-button { scroll-margin-bottom: 380px; }
@@ -667,7 +682,7 @@ a:not([class]):hover { color: var(--yo-text); }
   .pi-sort { min-height: 32px; }
   .pi-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; padding: 10px 0; border-bottom: 1px solid var(--yo-border-row); }
   .pi-table td { height: auto; padding: 0; border: 0; }
-  .pi-table .pi-product { order: 1; flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+  .pi-table .pi-product { order: 1; flex: 1 1 0; min-width: 0; }
   /* Breaks the line after the product and its main figure. */
   .pi-row::after { content: ""; order: 2; flex-basis: 100%; }
   .pi-table .pi-main { order: 2; }

@@ -2,7 +2,7 @@
 import type { Ref } from "react";
 import type { ChainResult } from "../../lib/pi/planner/chains.js";
 import type { ProductIndex } from "../../lib/pi/planner/fit.js";
-import { LeftOut, Money, ProductCell, RankingFoot, RankingRow, RateMark, useRanking, type Figures } from "./Ranking.js";
+import { EmptyRanking, Money, ProductCell, RankingFoot, RankingRow, RateMark, useRanking, type Figures } from "./Ranking.js";
 import { nameOf } from "./words.js";
 
 const TOP = 10;
@@ -23,8 +23,6 @@ export function ChainsTable({ chains, skippedForPrice, index, selectedId, opener
 }) {
   const { shown, header, showAll } = useRanking(chains, FIGURES, "perPlanet", TOP);
 
-  const skipped = <LeftOut count={skippedForPrice} noun="product" />;
-
   return (
     <section className="yo-card pi-ranking">
       <div className="yo-card-head">
@@ -32,10 +30,7 @@ export function ChainsTable({ chains, skippedForPrice, index, selectedId, opener
         <span className="yo-card-meta">Nothing bought, in ISK after taxes and fees</span>
       </div>
       {chains.length === 0 ? (
-        <>
-          <p className="yo-empty">No product can be made and priced this way.</p>
-          <div className="pi-foot">{skipped}</div>
-        </>
+        <EmptyRanking leftOut={skippedForPrice} noun="product">No product can be made and priced this way.</EmptyRanking>
       ) : (
         <>
           <table role="table" className="pi-table is-chains" aria-labelledby="pi-chains-title">
@@ -61,7 +56,7 @@ export function ChainsTable({ chains, skippedForPrice, index, selectedId, opener
               })}
             </tbody>
           </table>
-          <RankingFoot marked={shown.some((r) => r.assumptions.includes("rate"))} showAll={showAll}>{skipped}</RankingFoot>
+          <RankingFoot marked={shown.some((r) => r.assumptions.includes("rate"))} leftOut={skippedForPrice} noun="product" showAll={showAll} />
         </>
       )}
     </section>

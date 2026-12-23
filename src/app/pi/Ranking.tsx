@@ -21,10 +21,10 @@ export function useRanking<T>(rows: T[], figures: Figures<T>, initial: string, t
   });
 
   /** The header cell of one figure. A plain function, not a component, so the button keeps its focus. */
-  const header = (by: string, label: string) => {
+  const header = (by: string, label: string, className = "") => {
     const active = sort.by === by;
     return (
-      <th scope="col" role="columnheader" className="pi-num" aria-sort={active ? (sort.ascending ? "ascending" : "descending") : undefined}>
+      <th scope="col" role="columnheader" className={`pi-num ${className}`.trim()} aria-sort={active ? (sort.ascending ? "ascending" : "descending") : undefined}>
         <button type="button" className="pi-sort" onClick={() => setSort({ by, ascending: active && !sort.ascending })}>
           {label}
           <span className="pi-sort-mark" aria-hidden="true">{active ? (sort.ascending ? "▲" : "▼") : ""}</span>
@@ -66,27 +66,38 @@ export function ProductCell({ typeId, name, selected, opener }: {
 }) {
   return (
     <td role="cell" className="pi-product">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`https://images.evetech.net/types/${typeId}/icon?size=32`} alt="" className="yo-tile pi-icon" loading="lazy" />
-      {/* No handler of its own: the click reaches the row. */}
-      <button type="button" ref={selected ? opener : undefined} className="pi-row-button" aria-pressed={selected}>{name}</button>
+      <span className="pi-product-name">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`https://images.evetech.net/types/${typeId}/icon?size=32`} alt="" className="yo-tile pi-icon" loading="lazy" />
+        {/* No handler of its own: the click reaches the row. */}
+        <button type="button" ref={selected ? opener : undefined} className="pi-row-button" aria-pressed={selected}>{name}</button>
+      </span>
     </td>
   );
 }
 
-/** "2 setups left out: a price is missing", or nothing. */
-export function LeftOut({ count, noun }: { count: number; noun: string }) {
-  return count === 0 ? null : <p>{`${count} ${noun}${count === 1 ? "" : "s"} left out: a price is missing`}</p>;
+function LeftOut({ count, noun }: { count: number; noun: string }) {
+  return <p>{`${count} ${noun}${count === 1 ? "" : "s"} left out: a price is missing`}</p>;
+}
+
+/** In place of a table without rows: why there are none, and what was left out. */
+export function EmptyRanking({ children, leftOut, noun }: { children: string; leftOut: number; noun: string }) {
+  return (
+    <>
+      <p className="yo-empty">{children}</p>
+      {leftOut === 0 ? null : <div className="pi-foot"><LeftOut count={leftOut} noun={noun} /></div>}
+    </>
+  );
 }
 
 /** What the figures rest on, what was left out, and the "show all" control. */
-export function RankingFoot({ marked, children, showAll }: { marked: boolean; children?: ReactNode; showAll: ReactNode }) {
+export function RankingFoot({ marked, leftOut, noun, showAll }: { marked: boolean; leftOut: number; noun: string; showAll: ReactNode }) {
   return (
     <div className="pi-foot pi-ranking-foot">
       <div>
         {marked ? <p>* rests on the assumed extraction rate</p> : null}
         <p>Every profit rests on an assumed customs tax</p>
-        {children}
+        {leftOut === 0 ? null : <LeftOut count={leftOut} noun={noun} />}
       </div>
       {showAll}
     </div>

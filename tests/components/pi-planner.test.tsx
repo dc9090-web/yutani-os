@@ -46,7 +46,7 @@ describe("PiPlanner", () => {
   it("sums up the default selection and its seller", () => {
     show();
     expect(screen.getByText(/^2 characters/)).toHaveTextContent(
-      "2 characters · 11 planets · seller Alice (sales tax 3.375%, broker 1.5%) · high-sec customs 15% for Alice",
+      "2 characters · 11 planets · seller Alice (sales tax 3.375%, broker 1.5%) · command centre level 5 · high-sec customs 15% for Alice",
     );
     expect(screen.getByRole("checkbox", { name: /^Alice/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /^Cara/ })).not.toBeChecked();
@@ -123,7 +123,10 @@ describe("PiPlanner", () => {
     expect(cell(extraction, "Margin")).toBe("86.6%");
 
     fireEvent.click(within(setups()).getByRole("button", { name: "Stock needed" }));
-    expect(cell(bodyRows(setups())[0]!, "Stock")).toBe("359.57M");
+    const stocks = () => bodyRows(setups()).map((r) => cell(r, "Stock"));
+    expect(stocks()).toEqual(["359.57M", "57.02M", "57.02M", "46.66M", "—", "—", "—", "—"]);
+    fireEvent.click(within(setups()).getByRole("button", { name: "Stock needed" }));
+    expect(stocks()).toEqual(["46.66M", "57.02M", "57.02M", "359.57M", "—", "—", "—", "—"]);
     fireEvent.click(within(setups()).getByRole("button", { name: "Margin" }));
     expect(cell(bodyRows(setups())[0]!, "Margin")).toBe("90.1%");
     expect(cell(bodyRows(setups()).at(-1)!, "Margin")).toBe("−50.5%");
@@ -151,6 +154,10 @@ describe("PiPlanner", () => {
     expect(notes).toHaveTextContent("Instant buys at the sell price and sells at the buy price; Orders buys at the buy price and sells at the sell price");
     expect(notes).toHaveTextContent("500 MW plus 15 MW per building, and 400 tf plus 20 tf per building");
     expect(notes).toHaveTextContent("3-day program");
+    expect(notes).toHaveTextContent("Customs tax is charged on a fixed value per unit: raw 5, processed 400, refined 7,200, specialized 60,000, advanced 1,200,000 ISK. Exporting costs that value × the customs rate, importing half as much.");
+    expect(notes).toHaveTextContent("With Instant, fees are the sales tax on what is sold. With Orders, they are the sales tax and broker fee on what is sold, plus the broker fee on what is bought.");
+    expect(notes).toHaveTextContent("An extraction planet is given one launchpad (10,000 m³). The model does not check that one reset's output fits in it; the setup's panel warns when it does not.");
+    expect(notes).toHaveTextContent("A factory's storage facilities are filled from the launchpad by hand.");
     expect(screen.getByLabelText(/^Low-sec extraction rate/)).toHaveAccessibleDescription("per head per hour at a 3-day program");
   });
 
@@ -163,6 +170,27 @@ describe("PiPlanner", () => {
     fireEvent.change(screen.getByLabelText("Reset every"), { target: { value: "14" } });
     fireEvent.click(bodyRows(setups()).find((r) => /Extract.*Processed A/.test(r.textContent!))!);
     expect(panel()).toHaveTextContent("611 per head per hour (14-day program, scaled from 1,500 at 3 days)");
+  });
+
+  it("warns when an extraction planet makes more than its launchpad holds", () => {
+    show();
+    const open = () => fireEvent.click(bodyRows(setups()).find((r) => /Extract.*Processed A/.test(r.textContent!))!);
+    open();
+    expect(panel()).not.toHaveTextContent("more than the launchpad holds");
+    fireEvent.change(screen.getByLabelText("Reset every"), { target: { value: "14" } });
+    fireEvent.change(screen.getByLabelText(/^Low-sec extraction rate/), { target: { value: "20000" } });
+    expect(panel()).toHaveTextContent(/One reset's output \(\d\d,\d{3} m³\) is more than the launchpad holds \(10,000 m³\): collect sooner or add storage\./);
+  });
+
+  it("does not warn about a factory, whose output is not limited to one launchpad", () => {
+    const [setup] = buildTables(market, [characters[0]!], characters[0]!, DEFAULT_SETTINGS).setups;
+    render(
+      <SetupPanel
+        setup={{ ...setup!, haulOutM3: 50_000 }} index={indexProducts(market.products)} planetTypes={market.planetTypes}
+        selling="instant" assumes="" onClose={() => {}}
+      />,
+    );
+    expect(panel()).not.toHaveTextContent("more than the launchpad holds");
   });
 
   it("has no assumptions sentence in the panel when there is nothing assumed", () => {
@@ -269,6 +297,7 @@ describe("PiPlanner", () => {
     expect(stages[0]).toMatch(/^1\.0 planets making Refined AC in a high-sec factory/);
     expect(stages[1]).toMatch(/^\d+\.\d planets extracting Processed A on Barren/);
     expect(stages[2]).toMatch(/^\d+\.\d planets extracting Processed C on Gas/);
+    expect(panel()).toHaveTextContent("Out per day: 2,640 Refined AC at 10,000.00 ISK");
     expect(panel()).toHaveTextContent(/Revenue .* − customs .* − fees .* = .* per day/);
     // One panel at a time.
     fireEvent.click(bodyRows(setups())[0]!);
@@ -282,6 +311,34 @@ describe("PiPlanner", () => {
     expect(screen.getByText("Select at least one character to rank setups.")).toBeInTheDocument();
     expect(screen.queryAllByRole("table")).toHaveLength(0);
     expect(stored().characterIds).toEqual([]);
+  });
+
+  it("explains why nobody is selected by default", () => {
+    render(<PiPlanner market={market} characters={[characters[2]!]} />);
+    expect(screen.getByText("No character has Command Center Upgrades IV or higher yet. Tick a character to plan for them.")).toBeInTheDocument();
+    expect(screen.queryByText("Select at least one character to rank setups.")).toBeNull();
+    const cara = screen.getByRole("checkbox", { name: /^Cara/ });
+    fireEvent.click(cara);
+    expect(setups()).toBeInTheDocument();
+    expect(screen.getByText(/^1 character ·/)).toHaveTextContent("command centre level 1");
+    fireEvent.click(cara);
+    expect(screen.getByText("Select at least one character to rank setups.")).toBeInTheDocument();
+    expect(screen.queryByText(/^No character has/)).toBeNull();
+  });
+
+  it("closes the panel on a reset to the defaults", () => {
+    show();
+    fireEvent.click(bodyRows(setups())[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
+    expect(panel()).toBeNull();
+  });
+
+  it("leaves no empty footer under an empty table", () => {
+    render(<PiPlanner market={market} characters={[{ ...characters[2]!, ccLevel: 0 }]} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Cara/ }));
+    expect(screen.getByText("No setup fits the command centre.")).toBeInTheDocument();
+    expect(screen.getByText("No product can be made and priced this way.")).toBeInTheDocument();
+    expect(document.querySelector(".pi-foot")).toBeNull();
   });
 
   it("closes the panel for good when nobody is left", () => {

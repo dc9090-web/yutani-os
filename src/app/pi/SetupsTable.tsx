@@ -5,7 +5,7 @@ import type { ProductIndex } from "../../lib/pi/planner/fit.js";
 import { HIGHTECH_PLANET_NAMES } from "../../lib/pi/planner/rules.js";
 import type { SetupResult } from "../../lib/pi/planner/setups.js";
 import type { PiPlanetType } from "../../lib/pi/types.js";
-import { LeftOut, Money, ProductCell, RankingFoot, RankingRow, RateMark, useRanking, type Figures } from "./Ranking.js";
+import { EmptyRanking, Money, ProductCell, RankingFoot, RankingRow, RateMark, useRanking, type Figures } from "./Ranking.js";
 import { haulText, KIND_LABEL, nameOf, setupFrom } from "./words.js";
 
 const DASH = "—";
@@ -14,7 +14,7 @@ const TOP = 15;
 const margin = (r: SetupResult): number | null => (r.revenue === 0 ? null : r.profit / r.revenue);
 const FIGURES: Figures<SetupResult> = {
   profit: (r) => r.profit,
-  stock: (r) => r.workingCapital,
+  stock: (r) => (r.spec.kind === "extract" ? null : r.workingCapital),
   margin,
   haul: (r) => r.haulInM3 + r.haulOutM3,
   cost: (r) => r.fit.cost,
@@ -31,7 +31,6 @@ export function SetupsTable({ setups, skippedForPrice, index, planetTypes, selec
   onSelect: (id: string) => void;
 }) {
   const { shown, header, showAll } = useRanking(setups, FIGURES, "profit", TOP);
-  const skipped = <LeftOut count={skippedForPrice} noun="setup" />;
 
   return (
     <section className="yo-card pi-ranking">
@@ -40,10 +39,9 @@ export function SetupsTable({ setups, skippedForPrice, index, planetTypes, selec
         <span className="yo-card-meta">One planet, in ISK after taxes and fees</span>
       </div>
       {setups.length === 0 ? (
-        <>
-          <p className="yo-empty">{skippedForPrice === 0 ? "No setup fits the command centre." : "No setup can be ranked."}</p>
-          <div className="pi-foot">{skipped}</div>
-        </>
+        <EmptyRanking leftOut={skippedForPrice} noun="setup">
+          {skippedForPrice === 0 ? "No setup fits the command centre." : "No setup can be ranked."}
+        </EmptyRanking>
       ) : (
         <>
           <table role="table" className="pi-table" aria-labelledby="pi-setups-title">
@@ -56,7 +54,7 @@ export function SetupsTable({ setups, skippedForPrice, index, planetTypes, selec
                 {header("stock", "Stock needed")}
                 {header("margin", "Margin")}
                 {header("haul", "Hauling per reset")}
-                {header("cost", "Setup cost")}
+                {header("cost", "Setup cost", "pi-cost")}
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -76,13 +74,13 @@ export function SetupsTable({ setups, skippedForPrice, index, planetTypes, selec
                     <td role="cell" className="pi-num" data-label="Stock">{kind === "extract" ? DASH : piMoney(r.workingCapital)}</td>
                     <td role="cell" className="pi-num" data-label="Margin">{share === null ? DASH : piSignedPercent(share)}</td>
                     <td role="cell" className="pi-num pi-haul">{haulText(r)}<RateMark assumptions={r.assumptions} /></td>
-                    <td role="cell" className="pi-num" data-label="Setup cost">{piMoney(r.fit.cost)}<RateMark assumptions={r.assumptions} /></td>
+                    <td role="cell" className="pi-num pi-cost" data-label="Setup cost">{piMoney(r.fit.cost)}<RateMark assumptions={r.assumptions} /></td>
                   </RankingRow>
                 );
               })}
             </tbody>
           </table>
-          <RankingFoot marked={shown.some((r) => r.assumptions.includes("rate"))} showAll={showAll}>{skipped}</RankingFoot>
+          <RankingFoot marked={shown.some((r) => r.assumptions.includes("rate"))} leftOut={skippedForPrice} noun="setup" showAll={showAll} />
         </>
       )}
     </section>

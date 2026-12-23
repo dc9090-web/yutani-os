@@ -2,7 +2,7 @@
 import { piMoney, piMoneySum } from "../../lib/pi/format.js";
 import type { ChainResult, ChainStage } from "../../lib/pi/planner/chains.js";
 import type { Fit, ProductIndex } from "../../lib/pi/planner/fit.js";
-import { HIGHTECH_PLANET_NAMES } from "../../lib/pi/planner/rules.js";
+import { BUILDING, HIGHTECH_PLANET_NAMES } from "../../lib/pi/planner/rules.js";
 import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { buyPrice, sellPrice, type SetupResult } from "../../lib/pi/planner/setups.js";
 import type { PiPlanetType, PiProduct } from "../../lib/pi/types.js";
@@ -68,6 +68,7 @@ export function SetupPanel({ setup, index, planetTypes, selling, assumes, onClos
   const { spec, fit, inputsPerDay } = setup;
   const name = nameOf(index, spec.productId);
   const factory = spec.kind === "factory";
+  const launchpad = BUILDING.launchpad.capacity!;
   const less: [string, number][] = [
     ...(factory ? [["inputs", setup.inputCost], ["import tax", setup.importTax]] as [string, number][] : []),
     ["export tax", setup.exportTax],
@@ -87,6 +88,11 @@ export function SetupPanel({ setup, index, planetTypes, selling, assumes, onClos
         <p>Out per day: <Priced typeId={spec.productId} perDay={setup.outputPerDay} index={index} price={(p) => sellPrice(p, { selling })} /></p>
         <Arithmetic revenue={setup.revenue} less={less} />
         <p>Hauling per reset: <span className="yo-mono">{haulText(setup)}</span></p>
+        {!factory && setup.haulOutM3 > launchpad ? (
+          <p className="yo-bad">
+            {`One reset's output (${grouped(Math.round(setup.haulOutM3))} m³) is more than the launchpad holds (${grouped(launchpad)} m³): collect sooner or add storage.`}
+          </p>
+        ) : null}
         {factory ? <p>Working capital: <span className="yo-mono">{piMoney(setup.workingCapital)} ISK</span> for one reset&apos;s inputs</p> : null}
         {assumes === "" ? null : <p className="yo-muted">{assumes}</p>}
       </div>
@@ -107,10 +113,11 @@ function stageWords({ productId, via, planetTypeId, planets, unitsPerDay }: Chai
 }
 
 /** A self-supplied product: the planets of every stage, and the money of the whole chain. */
-export function ChainPanel({ chain, index, planetTypes, assumes, onClose }: {
+export function ChainPanel({ chain, index, planetTypes, selling, assumes, onClose }: {
   chain: ChainResult;
   index: ProductIndex;
   planetTypes: PiPlanetType[];
+  selling: PlannerSettings["selling"];
   assumes: string;
   onClose: () => void;
 }) {
@@ -120,6 +127,7 @@ export function ChainPanel({ chain, index, planetTypes, assumes, onClose }: {
         <ul className="pi-stages">
           {chain.stages.map((stage) => <li key={stage.productId}>{stageWords(stage, index, planetTypes)}</li>)}
         </ul>
+        <p>Out per day: <Priced typeId={chain.productId} perDay={chain.unitsPerDay} index={index} price={(p) => sellPrice(p, { selling })} /></p>
         <Arithmetic revenue={chain.revenue} less={[["customs", chain.customs], ["fees", chain.fees]]} />
         <p>
           <span className="yo-mono">{piMoney(chain.profit)}</span> over <span className="yo-mono">{chain.planets.toFixed(1)}</span> planets

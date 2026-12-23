@@ -1,11 +1,13 @@
 "use client";
 import { Fragment, useId, useState } from "react";
 import { piPercent } from "../../lib/pi/format.js";
+import { PI_TIER_LABELS } from "../../lib/pi/groups.js";
 import { brokerFee, highsecRate, salesTax } from "../../lib/pi/planner/fees.js";
-import { LINK_RESERVE, RATE_REFERENCE_DAYS } from "../../lib/pi/planner/rules.js";
+import { BUILDING, LINK_RESERVE, RATE_REFERENCE_DAYS, TAX_BASE } from "../../lib/pi/planner/rules.js";
 import { parseSettings, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { ownerOf, sellerOf } from "../../lib/pi/planner/view.js";
 import type { PlannerCharacter } from "../../lib/pi/types.js";
+import { grouped } from "../../lib/view/format.js";
 
 const SELLING: { id: PlannerSettings["selling"]; label: string }[] = [
   { id: "instant", label: "Instant" }, { id: "orders", label: "Orders" },
@@ -60,7 +62,7 @@ function NumberField({ name, label, unit, assumed, percent, settings, onChange }
   );
 }
 
-/** "4 characters · 21 planets · seller … · high-sec customs 15% for …". */
+/** "4 characters · 21 planets · seller … · command centre level 5 · high-sec customs 15% for …". */
 function Summary({ settings, selected }: { settings: PlannerSettings; selected: PlannerCharacter[] }) {
   const seller = sellerOf(selected, settings);
   const owner = ownerOf(selected);
@@ -70,6 +72,7 @@ function Summary({ settings, selected }: { settings: PlannerSettings; selected: 
     <p className="yo-card-meta pi-summary">
       {`${selected.length} character${selected.length === 1 ? "" : "s"} · ${planets} planet${planets === 1 ? "" : "s"}`}
       {` · seller ${seller.name} (sales tax ${piPercent(salesTax(seller.accounting))}, broker ${piPercent(brokerFee(seller.brokerRelations))})`}
+      {` · command centre level ${owner.ccLevel}`}
       {` · high-sec customs ${piPercent(highsecRate(owner.customsCodeExpertise, settings.highsecOwnerTax))} for ${owner.name}`}
     </p>
   );
@@ -78,6 +81,7 @@ function Summary({ settings, selected }: { settings: PlannerSettings; selected: 
 /** What holds for every figure whatever the settings are. */
 function Notes() {
   const { power, powerPerBuilding, cpu, cpuPerBuilding } = LINK_RESERVE;
+  const taxBases = PI_TIER_LABELS.map((label, tier) => `${label.toLowerCase()} ${grouped(TAX_BASE[tier]!)}`).join(", ");
   return (
     <div className="pi-field">
       <span className="yo-label" aria-hidden="true">What every figure assumes</span>
@@ -87,12 +91,25 @@ function Notes() {
           buy price; Orders buys at the buy price and sells at the sell price.
         </li>
         <li>
+          Customs tax is charged on a fixed value per unit: {taxBases} ISK. Exporting costs that value × the customs rate,
+          importing half as much.
+        </li>
+        <li>
+          With Instant, fees are the sales tax on what is sold. With Orders, they are the sales tax and broker fee on what is
+          sold, plus the broker fee on what is bought.
+        </li>
+        <li>
           Each planet keeps back {power} MW plus {powerPerBuilding} MW per building, and {cpu} tf plus {cpuPerBuilding} tf per
           building, for links. The real need depends on your layout.
         </li>
         <li>
           The extraction rate is the average over a {RATE_REFERENCE_DAYS}-day program. For any other reset it is scaled by an
           approximate decay curve.
+        </li>
+        <li>
+          An extraction planet is given one launchpad ({grouped(BUILDING.launchpad.capacity!)} m³). The model does not check that one
+          reset&apos;s output fits in it; the setup&apos;s panel warns when it does not. A factory&apos;s storage facilities are filled
+          from the launchpad by hand.
         </li>
       </ul>
     </div>
