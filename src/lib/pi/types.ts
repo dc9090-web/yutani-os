@@ -73,3 +73,11 @@ export interface PiSystem {
   /** Planets of the eight PI planet types, by index. */
   planets: PiSystemPlanet[];
 }
+
+/** What the owner read in-game for a planet's customs office. */
+export interface PlanetObservation { planetId: number; /** Fraction. */ customsTax: number; npcOffice: boolean }
+
+/** One reading of the in-game extractor window. */
+export interface ResourceObservation { planetId: number; typeId: number; unitsPerHour: number; heads: number; programHours: number }
+
+export interface PiObservations { planets: PlanetObservation[]; resources: ResourceObservation[] }

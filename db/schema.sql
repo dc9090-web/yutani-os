@@ -416,6 +416,23 @@ CREATE TABLE IF NOT EXISTS multiview_characters (
   position      int NOT NULL
 );
 
+-- PI planner: what the owner reads in-game per planet (customs tax; an extractor window), to replace the assumed figures.
+CREATE TABLE IF NOT EXISTS pi_planet_observations (
+  planet_id   int PRIMARY KEY,
+  customs_tax float8 NOT NULL CHECK (customs_tax >= 0 AND customs_tax <= 1),
+  npc_office  boolean NOT NULL DEFAULT false,
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS pi_resource_observations (
+  planet_id      int NOT NULL,
+  type_id        int NOT NULL,
+  units_per_hour float8 NOT NULL CHECK (units_per_hour > 0),
+  heads          int NOT NULL CHECK (heads BETWEEN 1 AND 10),
+  program_hours  float8 NOT NULL CHECK (program_hours >= 1 AND program_hours <= 336),
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (planet_id, type_id)
+);
+
 -- ── Android app: bearer sessions ────────────────────────────────────────────
 -- One row per signed-in phone. Only the SHA-256 of the token is kept, so a copy of this table
 -- signs nobody in. Tokens do not expire; a row ends when revoked_at is set (Settings, or the app

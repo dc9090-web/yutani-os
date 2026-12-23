@@ -2,9 +2,10 @@ import {
   getPiCharacterSkillRows, getPiExtractorRows, getPiProductRows, getPiSchematicRows,
   getPlanetRows, getStargateEdges, getSystemRows, type PiProductRow, type PiSchematicRow,
 } from "../db/pi.js";
+import { getObservations } from "../db/pi-observations.js";
 import { PI_GROUP_TIERS } from "../pi/groups.js";
 import { JITA_SYSTEM_ID, MAX_SEARCH_JUMPS, routesFrom } from "../pi/planner/map.js";
-import type { PiMarketData, PiPlanetType, PiPrice, PiProduct, PiRecipe, PiSystem, PiSystemPlanet, PlannerCharacter } from "../pi/types.js";
+import type { PiMarketData, PiObservations, PiPlanetType, PiPrice, PiProduct, PiRecipe, PiSystem, PiSystemPlanet, PlannerCharacter } from "../pi/types.js";
 import { secClass } from "../view/format.js";
 
 const num = (v: string | null): number | null => (v === null ? null : Number(v));
@@ -119,4 +120,8 @@ export async function loadPlannerSystems(): Promise<PiSystem[]> {
   }
 
   return [...systems.values()].sort((a, b) => a.jumps - b.jumps || a.name.localeCompare(b.name));
+}
+
+export async function loadPiObservations(): Promise<PiObservations> {
+  return getObservations();
 }

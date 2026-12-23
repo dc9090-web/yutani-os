@@ -52,9 +52,9 @@ const CUSTOMS_CODE_EXPERTISE = 33467;
 const ACCOUNTING = 16622;
 const BROKER_RELATIONS = 3446;
 
-const EXTRACTOR_GROUP_ID = 1026;
-const HARVESTER_TYPE_ATTRIBUTE = 709;
-const PLANET_RESTRICTION_ATTRIBUTE = 1632;
+export const EXTRACTOR_GROUP_ID = 1026;
+export const HARVESTER_TYPE_ATTRIBUTE = 709;
+export const PLANET_RESTRICTION_ATTRIBUTE = 1632;
 
 export async function getPiProductRows(): Promise<PiProductRow[]> {
   const { rows } = await getPool().query<PiProductRow>(
