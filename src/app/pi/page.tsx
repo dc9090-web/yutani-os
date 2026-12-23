@@ -4,21 +4,19 @@ import { loadPiColonies, loadPiMarket, loadPiObservations, loadPlannerCharacters
 import { coloniesPerDay } from "../../lib/pi/colonies/total.js";
 import { Tabs } from "../components/Tabs.js";
 import { namesLackingScope } from "./lacking-scope.js";
+import { PiColonies } from "./PiColonies.js";
 import { PiMarket } from "./PiMarket.js";
 import { PiPlanner } from "./PiPlanner.js";
 import { ScopeNotice } from "./ScopeNotice.js";
 
-function Coming({ children }: { children: string }) {
-  return <div className="yo-card"><p className="page-sub">{children}</p></div>;
-}
-
 /** Planetary Interaction. The market is the same for every character, so no active one is needed. */
 export default async function PiPage() {
   // The planner's readings include the colonies' own.
-  const { colonies } = await loadPiColonies();
+  const colonies = await loadPiColonies();
   const [characters, market, plannerCharacters, systems, observations] = await Promise.all([
-    listCharacters(), loadPiMarket(), loadPlannerCharacters(), loadPlannerSystems(), loadPiObservations(colonies),
+    listCharacters(), loadPiMarket(), loadPlannerCharacters(), loadPlannerSystems(), loadPiObservations(colonies.colonies),
   ]);
+  const now = Date.now();
 
   return (
     <Tabs title="PI" label="PI views" tabs={[
@@ -28,13 +26,13 @@ export default async function PiPage() {
         content: (
           <PiPlanner
             market={market} characters={plannerCharacters} systems={systems} observations={observations}
-            coloniesPerDay={coloniesPerDay(colonies, market.products, Date.now())}
+            coloniesPerDay={coloniesPerDay(colonies.colonies, market.products, now)}
           />
         ),
       },
       {
         id: "colonies", label: "Colonies",
-        content: <Coming>Colonies are coming next: your planets and extractor timers.</Coming>,
+        content: <PiColonies data={colonies} market={market} now={now} />,
       },
     ]} />
   );

@@ -698,9 +698,21 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-observations .yo-input[aria-invalid] { border-color: var(--yo-bad); outline-color: var(--yo-bad); }
 .pi-observations .yo-input:disabled { color: var(--yo-text-muted); background: var(--yo-surface-sunken); }
 .pi-observations [aria-busy] { opacity: 0.6; }
+/* The Colonies tab */
+.pi-figure .pi-figure-note { font-size: 12px; color: var(--yo-text-muted); }
+.pi-security { margin-left: 4px; font-size: 12.5px; }
+.pi-attention-expired { color: var(--yo-bad); }
+.pi-attention-soon { color: var(--yo-accent); }
+.pi-attention-ok { color: var(--yo-text); }
+.pi-attention-idle { color: var(--yo-text-muted); }
+.pi-colony { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px 32px; }
+.pi-colony .yo-label { margin: 0 0 4px; }
+.pi-colony li + li { margin-top: 4px; }
 @media (min-width: 761px) {
   /* Room for the header's mark, as the asterisk leaves in a money column. */
   .pi-table td.pi-num:not(:has(.pi-asterisk)) { padding-right: 22px; }
+  /* Not sorted by its headers, so it has no mark to leave room for. */
+  .pi-table.is-colonies td.pi-num { padding-right: 8px; }
 }
 /* Not enough room for one line a row: headers and cells wrap, so every column stays in view. */
 @media (min-width: 761px) and (max-width: 1359px) {
@@ -710,6 +722,7 @@ a:not([class]):hover { color: var(--yo-text); }
   .pi-table td.pi-haul { padding-right: 20px; }
   .pi-haul .pi-asterisk { margin-right: -14px; }
   .pi-sort { text-align: inherit; }
+  .pi-table.is-colonies td.pi-num { padding-right: 6px; white-space: normal; }
 }
 @media (min-width: 761px) and (max-width: 960px) {
   .pi-table .pi-cost { display: none; }
@@ -748,7 +761,12 @@ a:not([class]):hover { color: var(--yo-text); }
   .is-systems .pi-row { padding-left: 8px; }
   .pi-table.is-systems .pi-from { flex-basis: 100%; }
   /* Nothing to sort by, so no header is left. */
-  .pi-table.is-planets thead, .pi-table.is-plan thead { display: none; }
+  .pi-table.is-planets thead, .pi-table.is-plan thead, .pi-table.is-colonies thead { display: none; }
+  .pi-table.is-colonies .pi-main::before { content: attr(data-label) " "; font: 400 12px var(--yo-font-ui); color: var(--yo-text-label); }
+  .is-colonies .pi-needs { order: 3; flex: 1 1 100%; font-size: 13px; }
+  .is-colonies .pi-kind { order: 4; }
+  .pi-table.is-colonies .pi-from { order: 6; flex-basis: 100%; }
+  .is-colonies .pi-from::before { content: attr(data-label) " "; color: var(--yo-text-label); }
   .pi-row.is-planet { border-bottom: 0; }
   .is-planet .pi-from::before { content: "Best setup "; color: var(--yo-text-label); }
   .pi-row.is-planet > th { display: block; height: auto; padding: 0; }
