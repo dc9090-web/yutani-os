@@ -312,13 +312,13 @@ The full guide, including the Google Cloud steps and the notes on each backgroun
 | ⚛️ | **Next.js 16, React 19** | Server-rendered pages and the JSON routes. One image serves both the web app and the worker. |
 | 🟦 | **TypeScript, strict** | The ESI client is typed from CCP's OpenAPI document, pinned to a compatibility date, and regenerated with one command. |
 | 🐘 | **PostgreSQL 17** | One schema file, safe to re-apply. CCP's static data lives in `sde_*` tables, so every page is a local query. |
-| 🔁 | **The sync worker** | Thirteen jobs: five global and eight per character, staggered, with every run recorded and shown on Settings. |
+| 🔁 | **The sync worker** | Fourteen jobs: five global and nine per character, staggered, with every run recorded and shown on Settings. |
 | 📡 | **The ESI client** | Caches by ETag in Postgres, respects each route's rate-limit bucket, slows down when the error budget runs low, and stops calling for a minute after a 502, 503 or 504. |
 | 🧮 | **The dogma engine** | A pure library modelled on Pyfa that works out a fit's DPS, EHP, capacitor, speed and targeting from the static data, with stacking penalties. |
 | 🐳 | **Docker Compose, Traefik, Ansible** | One playbook provisions a fresh host. |
 
 - **Pages read Postgres, never ESI.** The worker makes every outbound call. A page that cannot reach the database still draws its frame and says so.
-- **The thirteen jobs.** Global: `sde-update` (6 h), `market-prices` (1 h), `killmail-backfill` (15 min), `killmail-values` (1 h), `server-status` (5 min). Per character: `character-info`, `clones` and `fittings` (6 h); `skills`, `assets`, `wallet` and `killmails` (1 h); `location` (15 min). A failed run retries after ten minutes.
+- **The fourteen jobs.** Global: `sde-update` (6 h), `market-prices` (1 h), `killmail-backfill` (15 min), `killmail-values` (1 h), `server-status` (5 min). Per character: `character-info`, `clones` and `fittings` (6 h); `skills`, `assets`, `wallet` and `killmails` (1 h); `planets` (30 min); `location` (15 min). A failed run retries after ten minutes.
 - **Prices** come from CCP's reference prices for every type, and from Fuzzwork's Jita aggregates for the types that matter to you: what you own, what is in a fit and what you traded recently. If Fuzzwork is down, the reference prices are used and Settings shows a warning.
 - **The status strip** under the navigation shows the state of the sync, ESI, the static-data build, your character count and how many pilots are logged in to Tranquility (`TQ 23,456 ONLINE`). The count comes from ESI every five minutes and shows a dash when there is no current one, for example during daily downtime.
 - **One loader per page.** Each page's data is built by a function in `src/lib/pages`, which the page and the matching `/api/v1` route both call, so the site and the app cannot drift apart.

@@ -12,15 +12,17 @@ import { fittingsJob } from "./fittings.js";
 import { walletJob } from "./wallet.js";
 import { locationJob } from "./location.js";
 import { killmailsJob } from "./killmails.js";
+import { planetsJob } from "./planets.js";
 
 /**
  * Registration order. The five global jobs come first so a fresh database imports the SDE, pulls
  * prices, starts the zKillboard backfill, begins valuing killmails and reads the player count on the
  * very first tick; the
- * character jobs are staggered by the scheduler, so with 8 jobs x 4 characters the per-tick fan-out
+ * character jobs are staggered by the scheduler, so with 9 jobs x 4 characters the per-tick fan-out
  * stays small.
  */
 export const ALL_JOBS: SyncJob[] = [
   sdeUpdateJob, marketPricesJob, killmailBackfillJob, killmailValuesJob, serverStatusJob,
   characterInfoJob, skillsJob, clonesJob, assetsJob, fittingsJob, walletJob, locationJob, killmailsJob,
+  planetsJob,
 ];

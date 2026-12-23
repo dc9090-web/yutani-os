@@ -5,10 +5,11 @@ import type { CharacterSyncJob, GlobalSyncJob, SyncJob } from "../../src/worker/
 const isGlobal = (j: SyncJob): j is GlobalSyncJob => j.scope === "global";
 
 describe("worker job registration", () => {
-  it("registers the five global jobs plus the eight character jobs, globals first", () => {
+  it("registers the five global jobs plus the nine character jobs, globals first", () => {
     expect(ALL_JOBS.map((j) => j.name)).toEqual([
       "sde-update", "market-prices", "killmail-backfill", "killmail-values", "server-status",
       "character-info", "skills", "clones", "assets", "fittings", "wallet", "location", "killmails",
+      "planets",
     ]);
     for (const i of [0, 1, 2, 3, 4]) expect(ALL_JOBS[i].scope).toBe("global");
   });
@@ -34,11 +35,12 @@ describe("worker job registration", () => {
     expect(byName.get("killmail-backfill")).toBe(15 * 60 * 1000);
     expect(byName.get("killmail-values")).toBe(60 * 60 * 1000);
     expect(byName.get("server-status")).toBe(5 * 60 * 1000);
+    expect(byName.get("planets")).toBe(30 * 60 * 1000);
   });
-  it("marks exactly five jobs global; the other eight run per character", () => {
+  it("marks exactly five jobs global; the other nine run per character", () => {
     expect(ALL_JOBS.filter(isGlobal)).toHaveLength(5);
     const characterJobs = ALL_JOBS.filter((j): j is CharacterSyncJob => !isGlobal(j));
-    expect(characterJobs).toHaveLength(8);
+    expect(characterJobs).toHaveLength(9);
     for (const job of characterJobs) expect(job.scope ?? "character").toBe("character");
   });
 });

@@ -24,6 +24,7 @@ describe("schema", () => {
       "killmail_attackers", "killmail_backfill", "killmail_items", "killmails",
       "market_prices",
       "multiview_characters",
+      "pi_colonies", "pi_colony_checks", "pi_colony_pins",
       "pi_planet_observations", "pi_resource_observations",
       "sde_alpha_skills",
       "sde_categories", "sde_certificate_skills", "sde_constellations", "sde_dogma_attribute_categories", "sde_dogma_attributes",

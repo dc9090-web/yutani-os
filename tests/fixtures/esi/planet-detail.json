@@ -1,0 +1,26 @@
+{
+  "links": [],
+  "routes": [],
+  "pins": [
+    { "pin_id": 1040000000001, "type_id": 2524, "latitude": 1.1, "longitude": 0.4 },
+    {
+      "pin_id": 1040000000002, "type_id": 2848, "latitude": 1.2, "longitude": 0.5,
+      "install_time": "2026-12-22T09:00:00Z", "expiry_time": "2026-12-25T09:00:00Z", "last_cycle_start": "2026-12-23T09:00:00Z",
+      "extractor_details": {
+        "product_type_id": 2267, "qty_per_cycle": 1200, "cycle_time": 7200, "head_radius": 0.012,
+        "heads": [
+          { "head_id": 0, "latitude": 1.21, "longitude": 0.51 },
+          { "head_id": 1, "latitude": 1.22, "longitude": 0.52 },
+          { "head_id": 2, "latitude": 1.23, "longitude": 0.53 }
+        ]
+      }
+    },
+    { "pin_id": 1040000000003, "type_id": 2473, "latitude": 1.3, "longitude": 0.6, "schematic_id": 126, "last_cycle_start": "2026-12-23T08:30:00Z" },
+    { "pin_id": 1040000000004, "type_id": 2473, "latitude": 1.4, "longitude": 0.7, "factory_details": { "schematic_id": 127 } },
+    {
+      "pin_id": 1040000000005, "type_id": 2544, "latitude": 1.5, "longitude": 0.8,
+      "contents": [{ "type_id": 2267, "amount": 4500 }, { "type_id": 2398, "amount": 120 }]
+    },
+    { "pin_id": 1040000000006, "type_id": 2848, "latitude": 1.6, "longitude": 0.9 }
+  ]
+}

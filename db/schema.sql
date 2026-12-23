@@ -433,6 +433,39 @@ CREATE TABLE IF NOT EXISTS pi_resource_observations (
   PRIMARY KEY (planet_id, type_id)
 );
 
+-- Each character's planetary colonies as the planets job last read them. The check time is kept
+-- apart so a character with no colonies still shows as read.
+CREATE TABLE IF NOT EXISTS pi_colonies (
+  character_id    bigint NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  planet_id       int NOT NULL,
+  solar_system_id int NOT NULL,
+  planet_type     text NOT NULL,
+  upgrade_level   int NOT NULL,
+  last_update     timestamptz NOT NULL,
+  PRIMARY KEY (character_id, planet_id)
+);
+CREATE TABLE IF NOT EXISTS pi_colony_pins (
+  character_id     bigint NOT NULL,
+  planet_id        int NOT NULL,
+  pin_id           bigint NOT NULL,
+  type_id          int NOT NULL,
+  schematic_id     int,
+  product_type_id  int,
+  qty_per_cycle    int,
+  cycle_seconds    int,
+  heads            int,
+  install_time     timestamptz,
+  expiry_time      timestamptz,
+  last_cycle_start timestamptz,
+  contents         jsonb NOT NULL DEFAULT '[]',
+  PRIMARY KEY (character_id, planet_id, pin_id),
+  FOREIGN KEY (character_id, planet_id) REFERENCES pi_colonies ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS pi_colony_checks (
+  character_id bigint PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
+  checked_at   timestamptz NOT NULL
+);
+
 -- ── Android app: bearer sessions ────────────────────────────────────────────
 -- One row per signed-in phone. Only the SHA-256 of the token is kept, so a copy of this table
 -- signs nobody in. Tokens do not expire; a row ends when revoked_at is set (Settings, or the app

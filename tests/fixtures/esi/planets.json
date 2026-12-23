@@ -1,0 +1,4 @@
+[
+  { "planet_id": 40161465, "solar_system_id": 30002537, "planet_type": "barren", "upgrade_level": 4, "num_pins": 6, "owner_id": 669539978, "last_update": "2026-12-20T18:12:44Z" },
+  { "planet_id": 40161472, "solar_system_id": 30002537, "planet_type": "gas", "upgrade_level": 3, "num_pins": 6, "owner_id": 669539978, "last_update": "2026-12-22T09:03:10Z" }
+]
