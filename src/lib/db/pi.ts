@@ -35,6 +35,14 @@ export interface PiExtractorRow {
   planetName: string;
 }
 
+/** One colony building and the planet type it is built on. */
+export interface PiBuildingRow {
+  typeId: number;
+  groupId: number;
+  name: string;
+  planetTypeId: number;
+}
+
 /** One character's levels in the skills the planner reads. The bigint `id` stays the string `pg` returns. */
 export interface PiCharacterSkillRow {
   id: string;
@@ -56,6 +64,8 @@ export const EXTRACTOR_GROUP_ID = 1026;
 /** The buildings of a colony that extract and that make something. */
 export const EXTRACTOR_CONTROL_GROUP_ID = 1063;
 export const FACTORY_GROUP_ID = 1028;
+export const STORAGE_GROUP_ID = 1029;
+export const LAUNCHPAD_GROUP_ID = 1030;
 export const HARVESTER_TYPE_ATTRIBUTE = 709;
 export const PLANET_RESTRICTION_ATTRIBUTE = 1632;
 
@@ -93,6 +103,17 @@ export async function getPiExtractorRows(): Promise<PiExtractorRow[]> {
      JOIN sde_types planet ON planet.id = p.value::int
      WHERE e.group_id = $1 AND e.published`,
     [EXTRACTOR_GROUP_ID, HARVESTER_TYPE_ATTRIBUTE, PLANET_RESTRICTION_ATTRIBUTE]);
+  return rows;
+}
+
+/** Published colony buildings (groups 1028, 1029, 1030, 1063) with the planet type each is built on (attribute 1632). */
+export async function getPiBuildingRows(): Promise<PiBuildingRow[]> {
+  const { rows } = await getPool().query<PiBuildingRow>(
+    `SELECT t.id AS "typeId", t.group_id AS "groupId", t.name, p.value::int AS "planetTypeId"
+     FROM sde_types t JOIN sde_type_attributes p ON p.type_id = t.id AND p.attribute_id = $2
+     WHERE t.group_id = ANY($1::int[]) AND t.published
+     ORDER BY t.id`,
+    [[FACTORY_GROUP_ID, STORAGE_GROUP_ID, LAUNCHPAD_GROUP_ID, EXTRACTOR_CONTROL_GROUP_ID], PLANET_RESTRICTION_ATTRIBUTE]);
   return rows;
 }
 

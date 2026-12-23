@@ -1,9 +1,9 @@
 import { hasScope, PLANETS_SCOPE } from "../auth/sso.js";
 import { listCharacters } from "../db/characters.js";
 import {
-  EXTRACTOR_CONTROL_GROUP_ID, FACTORY_GROUP_ID, getPiCharacterSkillRows, getPiExtractorRows, getPiProductRows,
-  getPiSchematicRows, getPlanetRows, getPlanetsById, getStargateEdges, getSystemRows, getTypeGroups,
-  type PiProductRow, type PiSchematicRow,
+  EXTRACTOR_CONTROL_GROUP_ID, FACTORY_GROUP_ID, getPiBuildingRows, getPiCharacterSkillRows, getPiExtractorRows,
+  getPiProductRows, getPiSchematicRows, getPlanetRows, getPlanetsById, getStargateEdges, getSystemRows, getTypeGroups,
+  LAUNCHPAD_GROUP_ID, STORAGE_GROUP_ID, type PiBuildingRow, type PiProductRow, type PiSchematicRow,
 } from "../db/pi.js";
 import { getColonies, getColonyChecks, type ColonyPinRow } from "../db/pi-colonies.js";
 import { getObservations } from "../db/pi-observations.js";
@@ -14,7 +14,7 @@ import { planetLabel } from "../pi/format.js";
 import { PI_GROUP_TIERS } from "../pi/groups.js";
 import { JITA_SYSTEM_ID, MAX_SEARCH_JUMPS, routesFrom } from "../pi/planner/map.js";
 import { withColonyReadings } from "../pi/planner/observations.js";
-import type { PiMarketData, PiObservations, PiPlanetType, PiPrice, PiProduct, PiRecipe, PiSystem, PiSystemPlanet, PlannerCharacter } from "../pi/types.js";
+import type { PiBuildingTypes, PiMarketData, PiObservations, PiPlanetType, PiPrice, PiProduct, PiRecipe, PiSystem, PiSystemPlanet, PlannerCharacter } from "../pi/types.js";
 import { secClass } from "../view/format.js";
 
 const num = (v: string | null): number | null => (v === null ? null : Number(v));
@@ -50,18 +50,49 @@ function recipesByOutput(rows: PiSchematicRow[]): Map<number, PiRecipe> {
   ]));
 }
 
+/** Factories share one group, so only the end of the name tells them apart. */
+const FACTORY_NAME_ENDINGS = [
+  ["Basic Industry Facility", "basic"],
+  ["Advanced Industry Facility", "advanced"],
+  ["High-Tech Production Plant", "hightech"],
+] as const;
+
+function buildingRole({ groupId, name }: PiBuildingRow): keyof PiBuildingTypes | undefined {
+  switch (groupId) {
+    case EXTRACTOR_CONTROL_GROUP_ID: return "ecu";
+    case STORAGE_GROUP_ID: return "storage";
+    case LAUNCHPAD_GROUP_ID: return "launchpad";
+    default: return FACTORY_NAME_ENDINGS.find(([ending]) => name.endsWith(ending))?.[1];
+  }
+}
+
+/** Building types by planet type. One that lacks a building every planet type has is left out. */
+function buildingsByPlanetType(rows: PiBuildingRow[]): Record<number, PiBuildingTypes> {
+  const found = new Map<number, Partial<PiBuildingTypes>>();
+  for (const row of rows) {
+    const role = buildingRole(row);
+    if (role) found.set(row.planetTypeId, { ...found.get(row.planetTypeId), [role]: row.typeId });
+  }
+  return Object.fromEntries([...found].flatMap(([planetTypeId, types]) => {
+    const { ecu, basic, advanced, hightech = null, storage, launchpad } = types;
+    if (!ecu || !basic || !advanced || !storage || !launchpad) return [];
+    return [[planetTypeId, { ecu, basic, advanced, hightech, storage, launchpad }]];
+  }));
+}
+
 /** The tag, in lower case, that marks a character as one that does PI. */
 const PI_TAG = "pi";
 
 /** Everything the PI page shows. Empty until the game data, recipes included, is imported. */
 export async function loadPiMarket(): Promise<PiMarketData> {
-  const [productRows, schematicRows, extractorRows] = await Promise.all([
+  const [productRows, schematicRows, extractorRows, buildingRows] = await Promise.all([
     getPiProductRows(),
     getPiSchematicRows(),
     getPiExtractorRows(),
+    getPiBuildingRows(),
   ]);
   // An install from before PI has the product types already, but no recipes until its next import.
-  if (schematicRows.length === 0) return { products: [], planetTypes: [], pricesAsOf: null };
+  if (schematicRows.length === 0) return { products: [], planetTypes: [], buildings: {}, pricesAsOf: null };
   const recipes = recipesByOutput(schematicRows);
 
   const planets = new Map<number, PiPlanetType>();
@@ -90,6 +121,7 @@ export async function loadPiMarket(): Promise<PiMarketData> {
   return {
     products,
     planetTypes: [...planets.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    buildings: buildingsByPlanetType(buildingRows),
     pricesAsOf: dates[0] ?? null,
   };
 }

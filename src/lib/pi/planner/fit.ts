@@ -42,6 +42,8 @@ export interface Fit {
   inputsPerHour: { typeId: number; units: number }[];
   /** Heads assigned to each raw resource, by type id. Empty for factories. */
   headsByRaw: { typeId: number; heads: number }[];
+  /** Facilities by what they make, the final product first, then its inputs in recipe order. Empty when nothing is processed. */
+  facilities: { typeId: number; kind: Facility; count: number }[];
   /** ISK for the command center, its upgrades to the level fitted for, and the buildings. */
   cost: number;
 }
@@ -53,8 +55,8 @@ type WithRecipe = PiProduct & { recipe: PiRecipe };
 
 /** One step of the chain on the planet. */
 interface Stage {
-  /** The facility that runs it, or the raw resource its extractor heads are on. */
-  runs: Facility | { rawId: number };
+  /** The facility that runs it and what it makes, or the raw resource its extractor heads are on. */
+  runs: { kind: Facility; typeId: number } | { rawId: number };
   /** Units of the final product per hour that one facility (or head) supports. */
   capacity: number;
 }
@@ -152,8 +154,8 @@ function buildingsFor(stages: Stage[], counts: number[], hub: Hub): Buildings {
   const b = { ...NO_BUILDINGS, launchpads: hub.launchpads, storage: hub.storage };
   stages.forEach(({ runs }, i) => {
     const count = counts[i]!;
-    if (typeof runs === "string") {
-      b[runs] += count;
+    if ("kind" in runs) {
+      b[runs.kind] += count;
     } else {
       b.heads += count;
       b.ecus += Math.ceil(count / MAX_HEADS_PER_ECU);
@@ -235,9 +237,10 @@ function toFit(
       .sort((a, b) => a.typeId - b.typeId),
     headsByRaw: stages
       .flatMap(({ runs }, i) =>
-        typeof runs === "string" ? [] : [{ typeId: runs.rawId, heads: counts[i]! }],
+        "kind" in runs ? [] : [{ typeId: runs.rawId, heads: counts[i]! }],
       )
       .sort((a, b) => a.typeId - b.typeId),
+    facilities: stages.flatMap(({ runs }, i) => ("kind" in runs ? [{ ...runs, count: counts[i]! }] : [])),
     cost,
   };
 }
@@ -283,7 +286,7 @@ export function fitExtraction(
 
   const refined = made(index, productId, 2);
   if (refined) {
-    stages.push({ runs: "advanced", capacity: outputCapacity(refined.recipe) });
+    stages.push({ runs: { kind: "advanced", typeId: productId }, capacity: outputCapacity(refined.recipe) });
     for (const input of refined.recipe.inputs) {
       const product = made(index, input.typeId, 1);
       if (!product) return null;
@@ -298,7 +301,7 @@ export function fitExtraction(
   const rawPerUnit = new Map<number, number>();
   for (const { product, perUnit } of processed) {
     const { recipe } = product;
-    stages.push({ runs: "basic", capacity: outputCapacity(recipe) / perUnit });
+    stages.push({ runs: { kind: "basic", typeId: product.typeId }, capacity: outputCapacity(recipe) / perUnit });
     for (const raw of recipe.inputs) {
       if (!index.has(raw.typeId) || !rawIds.has(raw.typeId)) return null;
       addTo(rawPerUnit, raw.typeId, (perUnit * raw.quantity) / recipe.outputQuantity);
@@ -332,7 +335,9 @@ export function fitFactory(
   if (depth === 2 && product.tier !== 3) return null;
 
   const { recipe } = product;
-  const stages: Stage[] = [{ runs: FACILITY[product.tier]!, capacity: outputCapacity(recipe) }];
+  const stages: Stage[] = [
+    { runs: { kind: FACILITY[product.tier]!, typeId: productId }, capacity: outputCapacity(recipe) },
+  ];
   /** Units bought per unit of the final product. */
   const bought = new Map<number, number>();
   for (const input of recipe.inputs) {
@@ -343,7 +348,10 @@ export function fitFactory(
     }
     const refined = made(index, input.typeId, 2);
     if (!refined) return null;
-    stages.push({ runs: "advanced", capacity: outputCapacity(refined.recipe) / perUnit });
+    stages.push({
+      runs: { kind: "advanced", typeId: refined.typeId },
+      capacity: outputCapacity(refined.recipe) / perUnit,
+    });
     for (const { typeId, quantity } of refined.recipe.inputs) {
       addTo(bought, typeId, (perUnit * quantity) / refined.recipe.outputQuantity);
     }

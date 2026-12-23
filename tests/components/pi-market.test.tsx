@@ -29,6 +29,7 @@ const data: PiMarketData = {
       recipe: { cycleSeconds: 3600, outputQuantity: 5, inputs: [{ typeId: ELECTROLYTES, quantity: 40 }, { typeId: WATER, quantity: 40 }] } },
   ],
   planetTypes: [{ typeId: BARREN, name: "Barren" }, { typeId: GAS, name: "Gas" }, { typeId: TEMPERATE, name: "Temperate" }],
+  buildings: {},
   pricesAsOf: jitaAt,
 };
 
@@ -206,7 +207,7 @@ describe("PiMarket", () => {
   });
 
   it("shows only the loading card while the game data is missing", () => {
-    render(<PiMarket data={{ products: [], planetTypes: [], pricesAsOf: null }} />);
+    render(<PiMarket data={{ products: [], planetTypes: [], buildings: {}, pricesAsOf: null }} />);
     expect(screen.getByText("PI game data is still loading. It arrives a few minutes after an update; reload shortly.")).toBeInTheDocument();
     expect(screen.queryAllByRole("heading")).toHaveLength(0);
     expect(screen.queryAllByRole("radio")).toHaveLength(0);

@@ -46,6 +46,36 @@ async function planet(id: number, systemId: number, typeId: number, index: numbe
     [id, systemId, typeId, index]);
 }
 
+describe("loadPiMarket's buildings", () => {
+  const BARREN = 2016, GAS = 13, ICE = 12;
+
+  async function building(id: number, groupId: number, name: string, planetTypeId: number): Promise<void> {
+    await pool.query("INSERT INTO sde_types (id, group_id, name, published) VALUES ($1, $2, $3, true)", [id, groupId, name]);
+    await pool.query("INSERT INTO sde_type_attributes (type_id, attribute_id, value) VALUES ($1, 1632, $2)", [id, planetTypeId]);
+  }
+
+  it("maps each planet type to its buildings, and leaves out one that lacks more than the high-tech plant", async () => {
+    // Made-up type ids, clear of the fixture's own.
+    await building(900_001, 1063, "Barren Extractor Control Unit", BARREN);
+    await building(900_002, 1028, "Barren Basic Industry Facility", BARREN);
+    await building(900_003, 1028, "Barren Advanced Industry Facility", BARREN);
+    await building(900_004, 1028, "Barren High-Tech Production Plant", BARREN);
+    await building(900_005, 1029, "Barren Storage Facility", BARREN);
+    await building(900_006, 1030, "Barren Launchpad", BARREN);
+    await building(900_011, 1063, "Gas Extractor Control Unit", GAS);
+    await building(900_012, 1028, "Gas Basic Industry Facility", GAS);
+    await building(900_013, 1028, "Gas Advanced Industry Facility", GAS);
+    await building(900_015, 1029, "Gas Storage Facility", GAS);
+    await building(900_016, 1030, "Gas Launchpad", GAS);
+    await building(900_026, 1030, "Ice Launchpad", ICE);
+
+    expect((await loadPiMarket()).buildings).toEqual({
+      [BARREN]: { ecu: 900_001, basic: 900_002, advanced: 900_003, hightech: 900_004, storage: 900_005, launchpad: 900_006 },
+      [GAS]: { ecu: 900_011, basic: 900_012, advanced: 900_013, hightech: null, storage: 900_015, launchpad: 900_016 },
+    });
+  });
+});
+
 describe("loadPlannerSystems", () => {
   beforeEach(async () => {
     await system(JITA_SYSTEM_ID, "Jita", 0.95);

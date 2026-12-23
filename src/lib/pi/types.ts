@@ -39,9 +39,22 @@ export interface PiPlanetType {
   name: string;
 }
 
+/** The type ids of one planet type's colony buildings. */
+export interface PiBuildingTypes {
+  ecu: number;
+  basic: number;
+  advanced: number;
+  /** null where the planet type has none. */
+  hightech: number | null;
+  storage: number;
+  launchpad: number;
+}
+
 export interface PiMarketData {
   products: PiProduct[];
   planetTypes: PiPlanetType[];
+  /** Building type ids by planet type id. */
+  buildings: Record<number, PiBuildingTypes>;
   /** Oldest jitaAt among priced products. */
   pricesAsOf: string | null;
 }

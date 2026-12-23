@@ -5,6 +5,7 @@ import { closePool } from "../../src/lib/db/client.js";
 import { importSde } from "../../src/lib/sde/import.js";
 import { FIXTURE_ZIP } from "../sde/fixture.js";
 import { upsertCharacter } from "../../src/lib/db/characters.js";
+import { getPiBuildingRows } from "../../src/lib/db/pi.js";
 import { loadPiMarket, loadPlannerCharacters } from "../../src/lib/pages/pi.js";
 
 const COOLANT = 9832;
@@ -121,12 +122,40 @@ describe("loadPiMarket", () => {
 
   it("is empty on an install whose game data predates the recipes", async () => {
     await pool.query("TRUNCATE sde_planet_schematics, sde_planet_schematic_types");
-    expect(await loadPiMarket()).toEqual({ products: [], planetTypes: [], pricesAsOf: null });
+    expect(await loadPiMarket()).toEqual({ products: [], planetTypes: [], buildings: {}, pricesAsOf: null });
   });
 
   it("is empty before the game data is imported", async () => {
     await resetSde(pool);
-    expect(await loadPiMarket()).toEqual({ products: [], planetTypes: [], pricesAsOf: null });
+    expect(await loadPiMarket()).toEqual({ products: [], planetTypes: [], buildings: {}, pricesAsOf: null });
+  });
+});
+
+describe("getPiBuildingRows", () => {
+  it("lists published colony buildings with the planet type each is built on", async () => {
+    await resetSde(pool);
+    const building = async (id: number, groupId: number, published: boolean, planetTypeId: number | null) => {
+      await pool.query("INSERT INTO sde_types (id, group_id, name, published) VALUES ($1, $2, $3, $4)",
+        [id, groupId, `Building ${id}`, published]);
+      if (planetTypeId !== null) {
+        await pool.query("INSERT INTO sde_type_attributes (type_id, attribute_id, value) VALUES ($1, 1632, $2)", [id, planetTypeId]);
+      }
+    };
+    await building(2848, 1063, true, 2016);
+    await building(2473, 1028, true, 2016);
+    await building(2541, 1029, true, 2016);
+    await building(2543, 1030, true, 13);
+    await building(2524, 1027, true, 2016); // a command center: not part of a template
+    await building(2542, 1030, false, 2016);
+    await building(2540, 1029, true, null);
+
+    const rows = await getPiBuildingRows();
+    expect(rows.sort((a, b) => a.typeId - b.typeId)).toEqual([
+      { typeId: 2473, groupId: 1028, name: "Building 2473", planetTypeId: 2016 },
+      { typeId: 2541, groupId: 1029, name: "Building 2541", planetTypeId: 2016 },
+      { typeId: 2543, groupId: 1030, name: "Building 2543", planetTypeId: 13 },
+      { typeId: 2848, groupId: 1063, name: "Building 2848", planetTypeId: 2016 },
+    ]);
   });
 });
 

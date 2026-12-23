@@ -97,6 +97,34 @@ describe("fitExtraction", () => {
   });
 });
 
+describe("facilities by what they make", () => {
+  const sum = (fit: Fit) => fit.facilities.reduce((n, f) => n + f.count, 0);
+
+  it("lists one basic entry for a processed product", () => {
+    const fit = fitExtraction(index, PA, new Set([RA]), 1500, 72, 5)!;
+    expect(fit.facilities).toEqual([{ typeId: PA, kind: "basic", count: fit.buildings.basic }]);
+  });
+
+  it("lists a refined product first, then its processed inputs", () => {
+    const fit = fitExtraction(index, XAB, new Set([RA, RB]), 1500, 72, 5)!;
+    expect(fit.facilities.map((f) => [f.typeId, f.kind])).toEqual([[XAB, "advanced"], [PA, "basic"], [PB, "basic"]]);
+    expect(fit.facilities[0]!.count).toBe(fit.buildings.advanced);
+    expect(sum(fit)).toBe(fit.buildings.advanced + fit.buildings.basic);
+  });
+
+  it("lists one entry for a factory that buys its inputs", () => {
+    const fit = fitFactory(index, XAB, 1, 72, 5)!;
+    expect(fit.facilities).toEqual([{ typeId: XAB, kind: "advanced", count: fit.buildings.advanced }]);
+  });
+
+  it("lists a specialized product, then the refined inputs made beside it", () => {
+    const fit = fitFactory(index, SP2, 2, 72, 5)!;
+    expect(fit.facilities.map((f) => [f.typeId, f.kind])).toEqual(
+      [[SP2, "advanced"], [XAB, "advanced"], [XAC, "advanced"]]);
+    expect(sum(fit)).toBe(fit.buildings.advanced);
+  });
+});
+
 describe("fitExtraction with a rate per raw", () => {
   const both = new Set([RA, RB]);
   const heads = (fit: Fit, rawId: number) => fit.headsByRaw.find((h) => h.typeId === rawId)!.heads;

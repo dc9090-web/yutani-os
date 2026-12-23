@@ -76,6 +76,7 @@ export function marketData(products: PiProduct[]): PiMarketData {
       { typeId: PLANET_AB, name: "Barren" },
       { typeId: PLANET_C, name: "Gas" },
     ],
+    buildings: {},
     pricesAsOf: null,
   };
 }
@@ -121,5 +122,5 @@ export function fullSizeMarket(): PiMarketData {
       buyVolume: wanted[p.tier]!, sellVolume: offered[p.tier]!,
     }];
   }));
-  return { products: withPrices(tiers, prices), planetTypes, pricesAsOf: null };
+  return { products: withPrices(tiers, prices), planetTypes, buildings: {}, pricesAsOf: null };
 }
