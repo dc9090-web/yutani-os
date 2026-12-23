@@ -13,6 +13,8 @@ const EDGE_LOW = 3; // 0.45 rounds to 0.5 in the client, so this one is 0.44
 const LOW_B = 4;
 const LOW_A = 5;
 const NULLSEC = 6;
+const ROUNDS_UP = 7; // 0.45, high-sec by secClass
+const BEHIND = 8;
 const FAR = 100; // first of a chain
 
 let pool: Pool;
@@ -53,6 +55,8 @@ describe("loadPlannerSystems", () => {
     await system(LOW_B, "Beta", 0.3);
     await system(LOW_A, "Alpha", 0.3);
     await system(NULLSEC, "Null", -0.2);
+    await system(ROUNDS_UP, "Rounds", 0.45);
+    await system(BEHIND, "Behind", 0.3);
   });
 
   it("returns only low-sec systems, nearest first then by name, with their route figures", async () => {
@@ -62,10 +66,14 @@ describe("loadPlannerSystems", () => {
     await gate(EDGE_LOW, LOW_B);
     await gate(EDGE_LOW, LOW_A);
     await gate(EDGE_LOW, NULLSEC);
+    await gate(EDGE_HIGH, ROUNDS_UP);
+    await gate(ROUNDS_UP, BEHIND);
 
     expect(await loadPlannerSystems()).toEqual([
       { id: EDGE_LOW, name: "Under", security: 0.44, jumps: 3, lowsecJumps: 1, planets: [] },
       { id: LOW_A, name: "Alpha", security: 0.3, jumps: 4, lowsecJumps: 2, planets: [] },
+      // Through the 0.45 system, which is neither listed nor counted as a low-sec jump.
+      { id: BEHIND, name: "Behind", security: 0.3, jumps: 4, lowsecJumps: 1, planets: [] },
       { id: LOW_B, name: "Beta", security: 0.3, jumps: 4, lowsecJumps: 2, planets: [] },
     ]);
   });
