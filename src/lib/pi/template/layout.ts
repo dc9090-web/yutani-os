@@ -3,8 +3,8 @@
 //
 // The tree is what keeps the routes simple: between any two buildings there is one way, up the
 // links to where the two branches meet and down again. Goods made and used on the planet change
-// hands in the centre; bought inputs and the final product are shared over all the hubs, which
-// together hold one reset's worth.
+// hands in the centre; bought inputs and the final product are shared by volume over all the hubs,
+// which only together hold one reset's worth.
 import { BUILDING, MAX_HEADS_PER_ECU } from "../planner/rules.js";
 import type { Fit, ProductIndex } from "../planner/fit.js";
 import { hexAt, parentOf, positionOf } from "./grid.js";
@@ -77,12 +77,24 @@ function capacityOf(role: PinRole): number {
   return role === "storage" || role === "launchpad" ? BUILDING[role].capacity! : 0;
 }
 
-/** The hub for factory `i` of `n`: hubs get factories in proportion to their capacity. */
-function hubFor(i: number, n: number, pins: LayoutPin[]): number {
-  const total = pins.reduce((sum, p) => sum + capacityOf(p.role), 0);
-  let filled = 0;
-  const at = pins.findIndex((p) => (filled += capacityOf(p.role)) / total > (i + 0.5) / n);
-  return at + 1;
+/**
+ * Hands out hubs one route at a time: the one with the least m³ an hour for its capacity, then the
+ * fewest routes for its capacity (all there is to go by when volumes are missing), then the earliest.
+ */
+function hubSharer(pins: LayoutPin[]): (m3PerHour: number) => number {
+  const hubs = pins.flatMap(({ role }, i) => {
+    const capacity = capacityOf(role);
+    return capacity > 0 ? [{ pin: i + 1, capacity, m3: 0, routes: 0 }] : [];
+  });
+  type Hub = (typeof hubs)[number];
+  const compare = (a: Hub, b: Hub) =>
+    a.m3 / a.capacity - b.m3 / b.capacity || a.routes / a.capacity - b.routes / b.capacity;
+  return (m3PerHour) => {
+    const hub = hubs.reduce((best, h) => (compare(h, best) < 0 ? h : best));
+    hub.m3 += m3PerHour;
+    hub.routes++;
+    return hub.pin;
+  };
 }
 
 /** `pin` and every pin its links lead through, up to the centre. */
@@ -144,6 +156,9 @@ export function layoutFor(
     route(i + 1, CENTRE, typeId!, heads * EXTRACTOR_UNITS_PER_HEAD, heads * ratePerHeadHour * EARLY_PROGRAM_FACTOR);
   });
 
+  const hubForInput = hubSharer(pins);
+  const hubForProduct = hubSharer(pins);
+  const m3 = (id: number, unitsPerHour: number) => unitsPerHour * (index.get(id)?.volume ?? 0);
   let next = fit.buildings.launchpads + fit.buildings.storage + 1;
   for (const { typeId, count } of fit.facilities) {
     const recipe = index.get(typeId)?.recipe;
@@ -151,13 +166,14 @@ export function layoutFor(
     const perHour = (quantity: number) => (quantity * 3600) / recipe.cycleSeconds;
     for (let i = 0; i < count; i++) {
       const factory = next++;
-      const hub = hubFor(i, count, pins);
       for (const input of recipe.inputs) {
-        const source = madeHere.has(input.typeId) ? CENTRE : hub;
-        route(source, factory, input.typeId, input.quantity, perHour(input.quantity));
+        const units = perHour(input.quantity);
+        const source = madeHere.has(input.typeId) ? CENTRE : hubForInput(m3(input.typeId, units));
+        route(source, factory, input.typeId, input.quantity, units);
       }
-      const destination = typeId === productId ? hub : CENTRE;
-      route(factory, destination, typeId, recipe.outputQuantity, perHour(recipe.outputQuantity));
+      const units = perHour(recipe.outputQuantity);
+      const destination = typeId === productId ? hubForProduct(m3(typeId, units)) : CENTRE;
+      route(factory, destination, typeId, recipe.outputQuantity, units);
     }
   }
 

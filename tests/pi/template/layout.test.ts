@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { indexProducts, type Fit } from "../../../src/lib/pi/planner/fit.js";
+import { BUILDING } from "../../../src/lib/pi/planner/rules.js";
 import { hexAt, positionOf } from "../../../src/lib/pi/template/grid.js";
-import { layoutFor, type Layout, type PinRole } from "../../../src/lib/pi/template/layout.js";
+import { layoutFor, type Layout, type LayoutRoute, type PinRole } from "../../../src/lib/pi/template/layout.js";
 import { PA, PB, PC, PRODUCTS, RA, RB, SP2, XAB, XAC } from "../planner/fixtures.js";
 import { deepFactory, factory, fitWith, index, pinCount, RATE, toProcessed, toRefined } from "./fixtures.js";
 
@@ -125,24 +126,59 @@ describe("extraction to a refined product", () => {
 });
 
 describe("a factory with several hubs", () => {
-  const layout = lay(factory, XAB);
+  const capacityOf = (role: PinRole) => (HUBS.includes(role) ? BUILDING[role as "storage" | "launchpad"].capacity! : 0);
 
-  it("shares inputs and output over the hubs by capacity", () => {
-    const [centre, padA, padB] = [1, 2, 3];
-    expect([centre, padA, padB].map((n) => pin(layout, n).role)).toEqual(["storage", "launchpad", "launchpad"]);
-    // 12,000 : 10,000 : 10,000 over sixteen factories.
-    for (const bought of [PA, PB]) {
-      const routes = layout.routes.filter((r) => r.typeId === bought);
-      expect([centre, padA, padB].map((n) => routes.filter((r) => r.path[0] === n).length)).toEqual([6, 5, 5]);
+  /** Each hub's part of the goods moved at the given end of their routes, and of the capacity. */
+  function shares(layout: Layout, typeIds: number[], end: 0 | -1, idx = index) {
+    const routes = layout.routes.filter((r) => typeIds.includes(r.typeId));
+    const m3 = (r: LayoutRoute) => r.unitsPerHour * idx.get(r.typeId)!.volume!;
+    const total = routes.reduce((sum, r) => sum + m3(r), 0);
+    const room = layout.pins.reduce((sum, p) => sum + capacityOf(p.role), 0);
+    const hubs = layout.pins.flatMap((p, i) => (HUBS.includes(p.role) ? [i + 1] : [])).map((n) => ({
+      goods: routes.filter((r) => r.path.at(end) === n).reduce((sum, r) => sum + m3(r), 0) / total,
+      capacity: capacityOf(pin(layout, n).role) / room,
+    }));
+    return { hubs, oneRoute: Math.max(...routes.map(m3)) / total + 1e-9 };
+  }
+
+  it("shares bought inputs and output by volume, to within one route", () => {
+    const fit = fitWith({ advanced: 22, launchpads: 1, storage: 2 }, [{ typeId: XAB, kind: "advanced", count: 22 }]);
+    const layout = lay(fit, XAB);
+    for (const { hubs, oneRoute } of [shares(layout, [PA, PB], 0), shares(layout, [XAB], -1)]) {
+      expect(hubs).toHaveLength(3);
+      for (const { goods, capacity } of hubs) expect(Math.abs(goods - capacity)).toBeLessThanOrEqual(oneRoute);
     }
-    const output = layout.routes.filter((r) => r.typeId === XAB);
-    expect([centre, padA, padB].map((n) => output.filter((r) => r.path.at(-1) === n).length)).toEqual([6, 5, 5]);
   });
 
-  it("has each factory buy from the hub it sells to", () => {
-    for (const n of numbers(layout, "advanced")) {
-      const ends = [...to(layout, n).map((r) => r.path[0]), ...from(layout, n).map((r) => r.path.at(-1))];
-      expect(new Set(ends).size).toBe(1);
+  it("uses every hub it can when there are more hubs than factories", () => {
+    const ADV = 51;
+    const idx = indexProducts([...PRODUCTS, {
+      typeId: ADV, name: "Advanced", tier: 4, volume: 50, planetTypeIds: [], price: null,
+      recipe: {
+        cycleSeconds: 3600, outputQuantity: 1,
+        inputs: [{ typeId: SP2, quantity: 6 }, { typeId: XAB, quantity: 6 }, { typeId: PA, quantity: 40 }],
+      },
+    }]);
+    const fit = fitWith({ hightech: 3, launchpads: 1, storage: 5 }, [{ typeId: ADV, kind: "hightech", count: 3 }]);
+    const layout = lay(fit, ADV, idx);
+
+    const bought = shares(layout, [SP2, XAB, PA], 0, idx);
+    expect(bought.hubs).toHaveLength(6);
+    for (const { goods, capacity } of bought.hubs) {
+      expect(goods).toBeGreaterThan(0);
+      expect(goods - capacity).toBeLessThanOrEqual(bought.oneRoute);
+    }
+    // Three plants can send to three hubs.
+    expect(shares(layout, [ADV], -1, idx).hubs.filter((h) => h.goods > 0)).toHaveLength(3);
+    expect(lay(fit, ADV, idx)).toEqual(layout);
+  });
+
+  it("takes the hubs in turn for goods without a volume", () => {
+    const idx = indexProducts(PRODUCTS.map((p) => ({ ...p, volume: null })));
+    const layout = lay(factory, XAB, idx);
+    for (const n of [1, 2, 3]) {
+      expect(from(layout, n).length).toBeGreaterThanOrEqual(10);
+      expect(to(layout, n).length).toBeGreaterThanOrEqual(5);
     }
   });
 });
