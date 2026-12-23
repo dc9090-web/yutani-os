@@ -152,6 +152,18 @@ describe("the share cap", () => {
     expect(plan.characters[0]).toMatchObject({ slots: [], empty: 5 });
     expect(warning(plan, "emptySlots")).toEqual([{ kind: "emptySlots", count: 5, reason: "capReached" }]);
   });
+
+  it("is not why slots are empty when the planets ran out", () => {
+    // Refined AB is refused, so processed A takes the only planet: no cap would fill the other four.
+    const systems = [lowsecSystem(1, [PLANET_AB])];
+    const prices: Prices = { ...EXTRACT, [XAB]: at(11_000, { sellPercentile: null, buyVolume: 1 }) };
+    const plan = buildPlan(input(prices, { systems }));
+    expect(made(plan)).toEqual([PA]);
+    expect(kinds(plan)).toContain("shareCap");
+    expect(warning(plan, "emptySlots")).toEqual([{ kind: "emptySlots", count: 4, reason: "nothingProfits" }]);
+    expect(warning(buildPlan(input(EXTRACT, { systems })), "emptySlots"))
+      .toEqual([{ kind: "emptySlots", count: 4, reason: "nothingProfits" }]);
+  });
 });
 
 describe("a product with no units on the needed side", () => {

@@ -91,11 +91,22 @@ function resultFinder(input: PlanInput, data: PiMarketData) {
   };
 }
 
+export interface ChainsPlaced {
+  /** Products that could be made but have no price. */
+  unpriced: number;
+  /**
+   * Whether, once no more chains could be placed, the share cap still kept out a profitable one that
+   * had the slots and planets. It then answers for any slot left empty, even if single setups take
+   * those planets later: the chain would also have filled slots with factories, which need none.
+   */
+  capped: boolean;
+}
+
 /**
  * Places chains while one makes a profit and fits, best profit per planet first. `planets` are those
- * of the chosen systems, in order. Returns how many products could be made but have no price.
+ * of the chosen systems, in order.
  */
-export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlanet[]): number {
+export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlanet[]): ChainsPlaced {
   const { settings, seller } = input;
   const data: PiMarketData = { ...input.data, products: withStandInPrices(input.data.products) };
   const index = indexProducts(data.products);
@@ -177,8 +188,8 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
     return { productId: chain.productId, planets: chosen, trades, profit };
   };
 
-  /** Places the best chain that fits; false when none does. */
-  const placeBest = (chains: ChainResult[], free: PlacedPlanet[]): boolean => {
+  /** Places the best chain that fits. "capped" when only the share cap kept profitable ones out. */
+  const placeBest = (chains: ChainResult[], free: PlacedPlanet[]): "placed" | "capped" | "none" => {
     const perPlanet = (l: Layout) => l.profit / l.planets.length;
     const layouts = chains
       .flatMap((chain) => (priceOf(chain.productId) === null ? [] : (layOut(chain, free) ?? [])))
@@ -188,7 +199,7 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
       const { productId, trades } = layout;
       const against = draft.refusals(trades);
       if (against.length > 0) {
-        draft.refuse(against, draft.seats);
+        draft.refuse(against);
         continue;
       }
       layout.planets.forEach(({ seat, result, place }, i) => {
@@ -198,18 +209,20 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
         // The trades belong to the chain, not to one of its planets.
         draft.place(seat, slot, i === 0 ? trades : []);
       });
-      return true;
+      return "placed";
     }
-    return false;
+    return layouts.length > 0 ? "capped" : "none";
   };
 
   const freePlanets = () => planets.filter(({ place }) => !draft.isTaken(place));
   let free = freePlanets();
   let chains = chainsLeft(free);
   const unpriced = chains.filter((chain) => priceOf(chain.productId) === null).length;
-  while (placeBest(chains, free)) {
+  let outcome = placeBest(chains, free);
+  while (outcome === "placed") {
     free = freePlanets();
     chains = chainsLeft(free);
+    outcome = placeBest(chains, free);
   }
-  return unpriced;
+  return { unpriced, capped: outcome === "capped" };
 }

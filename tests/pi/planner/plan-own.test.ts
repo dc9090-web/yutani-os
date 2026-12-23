@@ -150,6 +150,25 @@ describe("the share cap", () => {
     expect(chainSlots(book(5_700))).toEqual([]);
     expect(warning(book(5_700), "shareCap")).toContainEqual({ kind: "shareCap", productId: PC, side: "sold" });
   });
+
+  it("is why slots are empty when it keeps out a chain that would have used them", () => {
+    // The refused chain needs a factory slot besides the four planets the single setups take.
+    const plan = buildPlan(input({ ...PRICES, [XAC]: at(12_000, { buyVolume: 1 }) }, { systems: twoTypes }));
+    expect(chainSlots(plan)).toEqual([]);
+    expect(slotsOf(plan)).toHaveLength(4);
+    expect(warning(plan, "emptySlots")).toEqual([{ kind: "emptySlots", count: 1, reason: "capReached" }]);
+    expect(warning(buildPlan(input(PRICES, { systems: twoTypes })), "emptySlots")).toEqual([]);
+  });
+
+  it("is not why slots are empty once other chains took the planets", () => {
+    // Refined AC is refused first, then the refined AB chain takes every AB planet it needs.
+    const planets = [lowsecSystem(1, [...Array(4).fill(PLANET_AB), PLANET_C, PLANET_C])];
+    const over: Over = { systems: planets, characters: [plannerCharacter(1, "Alice", { planets: 9 })] };
+    const plan = buildPlan(input({ ...PRICES, [XAC]: at(12_000, { buyVolume: 1 }) }, over));
+    expect(chainSlots(plan, XAB)).toHaveLength(5);
+    expect(warning(plan, "shareCap")).toContainEqual({ kind: "shareCap", productId: XAC, side: "sold" });
+    expect(warning(plan, "emptySlots")).toEqual([{ kind: "emptySlots", count: 2, reason: "nothingProfits" }]);
+  });
 });
 
 describe("missing prices", () => {

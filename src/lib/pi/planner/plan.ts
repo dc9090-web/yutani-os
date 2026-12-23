@@ -125,7 +125,6 @@ export class Draft {
   private readonly traded: Record<Side, Map<number, number>> = { sold: new Map(), bought: new Map() };
 
   private readonly refused = new Map<string, Refusal>();
-  private readonly refusedSeats = new Set<Seat>();
 
   constructor(private readonly input: PlanInput) {
     this.seats = input.characters
@@ -164,22 +163,16 @@ export class Draft {
     }
   }
 
-  /** Notes that the share cap kept a profitable setup from these characters. */
-  refuse(against: Refusal[], seats: Seat[]): void {
+  /** Notes what the share cap had against a profitable setup or chain. */
+  refuse(against: Refusal[]): void {
     for (const r of against) {
       this.refused.set(r.kind === "noBook" ? `${r.productId}` : `${r.productId}:${r.side}`, r);
     }
-    for (const seat of seats) this.refusedSeats.add(seat);
   }
 
   /** Every product the cap refused something for, first refused first. */
   allRefusals(): Refusal[] {
     return [...this.refused.values()];
-  }
-
-  /** Whether a character with an empty slot was refused a profitable setup. */
-  emptyForCap(): boolean {
-    return [...this.refusedSeats].some((seat) => this.free(seat) > 0);
   }
 
   /** Products the plan both sells and buys, by type id. */
@@ -273,9 +266,15 @@ function ranOutOfPlanets(draft: Draft, extraction: Candidate[]): boolean {
 
 type ExtractionFull = Extract<PlanWarning, { kind: "extractionFull" }>;
 
-/** Fills the draft's free slots with the best single setups that fit. Returns the warning when
- *  extraction ran out of planets. */
-function assignSetups(draft: Draft, candidates: Candidate[]): ExtractionFull | null {
+interface Assignment {
+  /** Set when extraction ran out of planets. */
+  extractionFull: ExtractionFull | null;
+  /** Whether the share cap, or a market with no units at all, is what keeps a slot empty. */
+  capped: boolean;
+}
+
+/** Fills the draft's free slots with the best single setups that fit. */
+function assignSetups(draft: Draft, candidates: Candidate[]): Assignment {
   const profitable = candidates.filter((c) => c.result.profit > 0).sort(byPreference);
   const extraction = profitable.filter((c) => c.place !== null);
   const checkPlanets = (): ExtractionFull | null =>
@@ -288,7 +287,7 @@ function assignSetups(draft: Draft, candidates: Candidate[]): ExtractionFull | n
     while (draft.free(seat) > 0 && !draft.isTaken(place)) {
       const against = draft.refusals(trades);
       if (against.length > 0) {
-        draft.refuse(against, [seat]);
+        draft.refuse(against);
         break;
       }
       draft.place(
@@ -299,7 +298,9 @@ function assignSetups(draft: Draft, candidates: Candidate[]): ExtractionFull | n
       extractionFull ??= checkPlanets();
     }
   }
-  return extractionFull;
+  // With a slot and a place still free, only the cap can have stopped a profitable setup.
+  const capped = profitable.some((c) => draft.free(c.seat) > 0 && !draft.isTaken(c.place));
+  return { extractionFull, capped };
 }
 
 /** What a setup buys; empty for extraction. */
@@ -328,7 +329,7 @@ function countUnpriced({ data, index, settings, systems }: PlanInput, kinds: Set
 function warningsFor(
   input: PlanInput,
   draft: Draft,
-  extractionFull: ExtractionFull | null,
+  { extractionFull, capped }: Assignment,
   unpriced: number,
 ): PlanWarning[] {
   const slots = draft.seats.flatMap((seat) => seat.slots);
@@ -340,8 +341,7 @@ function warningsFor(
   if (extractionFull) warnings.push(extractionFull);
   const empty = draft.freeSlots();
   if (empty > 0) {
-    // A market with no units at all also counts as the cap: the setup would have made a profit.
-    warnings.push({ kind: "emptySlots", count: empty, reason: draft.emptyForCap() ? "capReached" : "nothingProfits" });
+    warnings.push({ kind: "emptySlots", count: empty, reason: capped ? "capReached" : "nothingProfits" });
   }
   warnings.push(...draft.allRefusals());
   if (unpriced > 0) warnings.push({ kind: "missingPrice", count: unpriced });
@@ -371,18 +371,20 @@ export function buildPlan(input: PlanInput): Plan {
   const draft = new Draft(input);
   const planets = planetsOf(input.systems);
   const extraction = extractionCandidates(input, draft.seats, planets);
-  let extractionFull: ExtractionFull | null;
+  let done: Assignment;
   let unpriced: number;
   if (input.settings.inputs === "own") {
-    unpriced = placeChains(input, draft, planets) + countUnpriced(input, ["extract"]);
-    extractionFull = assignSetups(draft, extraction);
+    const chains = placeChains(input, draft, planets);
+    const singles = assignSetups(draft, extraction);
+    done = { ...singles, capped: chains.capped || singles.capped };
+    unpriced = chains.unpriced + countUnpriced(input, ["extract"]);
   } else {
+    done = assignSetups(draft, [...factoryCandidates(input, draft.seats), ...extraction]);
     unpriced = countUnpriced(input, ["extract", "factory"]);
-    extractionFull = assignSetups(draft, [...factoryCandidates(input, draft.seats), ...extraction]);
   }
   return {
     characters: draft.seats.map((seat) => ({ ...seat, empty: draft.free(seat) })),
     totals: totalsOf(draft.seats.flatMap((seat) => seat.slots)),
-    warnings: warningsFor(input, draft, extractionFull, unpriced),
+    warnings: warningsFor(input, draft, done, unpriced),
   };
 }
