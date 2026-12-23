@@ -61,8 +61,11 @@ export interface WarningLine { sentence: string; names: string[] }
 export function planWarningLines(
   warnings: PlanWarning[], index: ProductIndex, { shareCap, inputs }: PlannerSettings, systems: PiSystem[],
 ): WarningLine[] {
-  // With nothing bought, no planet left to extract on means nothing left to do, whatever would pay.
-  const noPlanetLeft = inputs === "own" && (warnings.some((w) => w.kind === "extractionFull") || systems.every((s) => s.planets.length === 0));
+  const own = inputs === "own";
+  const noPlanetLeft = warnings.some((w) => w.kind === "extractionFull") || (own && systems.every((s) => s.planets.length === 0));
+  // With nothing bought a factory cannot run without extraction, so the planets are the whole reason.
+  const whyEmpty = !noPlanetLeft ? "nothing else makes a profit"
+    : `extraction has no planet left${own ? "" : ", and no factory makes a profit"}`;
   const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   const areEmpty = (n: number) => `${count(n, "slot")} ${n === 1 ? "is" : "are"} empty`;
   const rest = (n: number) => `${count(n, "planet")} ${n === 1 ? "rests" : "rest"}`;
@@ -85,7 +88,7 @@ export function planWarningLines(
         return "No low-sec system chosen: extraction has nowhere to go.";
       case "emptySlots":
         if (w.reason === "capReached") return `${areEmpty(w.count)}: the market share cap, or an empty order book, keeps out what else would make a profit.`;
-        return `${areEmpty(w.count)}: ${noPlanetLeft ? "extraction has no planet left" : "nothing else makes a profit"}.`;
+        return `${areEmpty(w.count)}: ${whyEmpty}.`;
       case "assumedRate":
         return `${rest(w.slots)} on the assumed extraction rate.`;
       case "assumedTax":

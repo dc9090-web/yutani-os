@@ -252,14 +252,15 @@ describe("planWarningLines", () => {
     got.forEach((sentence, i) => expect(sentence.startsWith(i === 3 ? "1 slot" : i === 5 ? "1 planet" : order[i]!)).toBe(true));
   });
 
-  it("blames empty slots on the lack of planets when nothing is bought and none is left", () => {
+  it("blames empty slots on the lack of planets when none is left", () => {
     const empty: PlanWarning = { kind: "emptySlots", count: 3, reason: "nothingProfits" };
     const full: PlanWarning = { kind: "extractionFull", unusedSlots: 3 };
     const last = (...args: Parameters<typeof lines>) => lines(...args).at(-1)!.sentence;
     expect(last([full, empty], own)).toBe("3 slots are empty: extraction has no planet left.");
     expect(last([empty], own, [lowsecSystem(1, [])])).toBe("3 slots are empty: extraction has no planet left.");
     expect(last([empty], own)).toBe("3 slots are empty: nothing else makes a profit.");
-    expect(last([full, empty], bought)).toBe("3 slots are empty: nothing else makes a profit.");
+    expect(last([full, empty], bought)).toBe("3 slots are empty: extraction has no planet left, and no factory makes a profit.");
+    expect(last([empty], bought)).toBe("3 slots are empty: nothing else makes a profit.");
   });
 });
 

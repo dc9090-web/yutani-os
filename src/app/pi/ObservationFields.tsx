@@ -11,9 +11,9 @@ import { nameOf } from "./words.js";
 const percentText = (fraction: number): string => String(Number((fraction * 100).toFixed(6)));
 
 /** What was typed as a number, thousands separators and all: "12,345" and "12 345" are 12345. NaN for
- *  anything else, "1,5" included: that comma may be meant as a decimal point. */
+ *  anything else, "1,5" and "0,075" included: that comma is a decimal one. */
 const numberFrom = (text: string): number =>
-  Number(/^\d{1,3}(?:([,\s])\d{3})(?:\1\d{3})*(?:\.\d+)?$/.test(text.trim()) ? text.replace(/[,\s]/g, "") : text);
+  Number(/^[1-9]\d{0,2}(?:([,\s])\d{3})(?:\1\d{3})*(?:\.\d+)?$/.test(text.trim()) ? text.replace(/[,\s]/g, "") : text);
 
 /**
  * Whether the focus has really left this row or field. It has not when it only moved on to the row's next

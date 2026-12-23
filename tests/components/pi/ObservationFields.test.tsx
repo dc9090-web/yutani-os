@@ -53,12 +53,13 @@ describe("ObservationFields: customs office", () => {
     expect(onSave.mock.calls).toEqual([[{ kind: "planet", planetId: 301, value: { customsTax: 0.05, npcOffice: false } }]]);
   });
 
-  it.each(["250", "-1", "abc", "1,5"])("marks %j and does not send it", async (value) => {
+  it.each(["250", "-1", "abc", "1,5", "7,5", "0,5", "0,075", "0,050"])("marks %j and does not send it", async (value) => {
     show(withTax);
     type(tax(), value);
     await leave(tax());
     expect(tax()).toHaveAttribute("aria-invalid", "true");
     expect(tax()).toHaveValue(value);
+    expect(office()).toHaveTextContent("Customs tax must be 0–100%");
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -253,11 +254,19 @@ describe("ObservationFields: extraction", () => {
     expect(onSave.mock.calls[0]![0]).toMatchObject({ value: { unitsPerHour: 12_345 } });
   });
 
-  it.each(["12,34", "1,5", "1,2345", "12 34"])("does not guess at %j", async (value) => {
+  it("reads several groups", async () => {
+    show(withReading);
+    type(field("Units per hour"), "1,234,567");
+    await leave(field("Units per hour"));
+    expect(onSave.mock.calls[0]![0]).toMatchObject({ value: { unitsPerHour: 1_234_567 } });
+  });
+
+  it.each(["12,34", "1,5", "7,5", "0,5", "0,075", "0,050", "0 075", "012,345", "1,2345", "12 34"])("does not guess at %j", async (value) => {
     show(withReading);
     type(field("Units per hour"), value);
     await leave(field("Units per hour"));
     expect(field("Units per hour")).toHaveAttribute("aria-invalid", "true");
+    expect(raw()).toHaveTextContent("Units per hour must be a number above 0");
     expect(onSave).not.toHaveBeenCalled();
   });
 
