@@ -75,10 +75,10 @@ five buildings.
     stand-in: the real figure comes from the program the owner starts).
   - A factory takes each input from the centre when that input is extracted or made on the planet,
     and sends what it makes to the centre when another factory on the planet uses it.
-  - Bought inputs and the final product are spread over all hubs in turn, a hub getting factories in
-    proportion to its capacity (launchpad 10,000 m³, storage 12,000 m³): each factory of the stage
-    that uses or makes them is assigned one hub, takes its bought inputs from it and, when it makes
-    the final product, sends it there.
+  - Bought inputs and the final product are spread over all hubs by volume. Each bought-input route
+    goes to the hub with the least bought input assigned so far for its capacity (launchpad
+    10,000 m³, storage 12,000 m³), in m³ an hour; each final-product route likewise, counted
+    separately. A factory may therefore buy from one hub and sell to another.
   - A route's path follows the links from its source to the centre and on to its destination,
     without repeating a building.
 - **Link level.** The load on a link is the sum over routes through it of units per hour × m³ per
