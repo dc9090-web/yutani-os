@@ -1,4 +1,5 @@
 // The planner's settings and their validation. Pure and client-safe.
+import { MAX_SEARCH_JUMPS } from "./map.js";
 
 export interface PlannerSettings {
   /** 1..14. */
@@ -14,7 +15,7 @@ export interface PlannerSettings {
   lowsecTax: number;
   /** Fraction, 0..1. */
   highsecOwnerTax: number;
-  /** Whole jumps from Jita, 1..12. */
+  /** Whole jumps from Jita, 1..MAX_SEARCH_JUMPS. */
   maxJumps: number;
   /** Fraction of the units on the book, 0.001..1. */
   shareCap: number;
@@ -52,7 +53,7 @@ function isId(value: unknown): value is number {
 export function parseSettings(raw: unknown): PlannerSettings {
   const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   const d = DEFAULT_SETTINGS;
-  const jumps = numberIn(r.maxJumps, 1, 12, d.maxJumps);
+  const jumps = numberIn(r.maxJumps, 1, MAX_SEARCH_JUMPS, d.maxJumps);
   return {
     resetDays: numberIn(r.resetDays, 1, 14, d.resetDays),
     selling: r.selling === "instant" || r.selling === "orders" ? r.selling : d.selling,

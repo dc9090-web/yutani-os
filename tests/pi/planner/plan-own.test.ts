@@ -62,7 +62,13 @@ describe("a refined chain", () => {
     const customs = 46_080 * 40 + 42_240 * 30 + 2_640 * 1_080;
     const profit = revenue - customs - 0.03375 * revenue;
     expect(profit).toBeCloseTo(26_133_360, 4);
-    for (const slot of slots) expect(slot.profit).toBeCloseTo(profit / 5, 4);
+    for (const slot of slots) {
+      expect(slot.profit).toBeCloseTo(profit / 5, 4);
+      expect(slot.chain).toEqual({
+        revenue: expect.closeTo(revenue, 4), customs: expect.closeTo(customs, 4), fees: expect.closeTo(0.03375 * revenue, 4),
+        profit: expect.closeTo(profit, 4), planets: 5,
+      });
+    }
     expect(plan.totals.profitPerDay).toBeCloseTo(profit, 4);
     expect(plan.warnings.map((w) => w.kind)).toEqual(["missingPrice", "assumedRate", "assumedTax"]);
   });
@@ -346,14 +352,14 @@ describe("hauling", () => {
     const plan = buildPlan(input({ ...PRICES, [XAB]: at(1), [XAC]: at(1), [SP2]: at(200_000) }, { systems, characters }));
     const slots = slotsOf(plan);
     const sum = (of: (s: PlanSlot) => number) => slots.reduce((total, s) => total + of(s), 0);
-    expect(plan.totals.haulInM3).toBeCloseTo(sum((s) => s.haulInM3!), 6);
-    expect(plan.totals.haulOutM3).toBeCloseTo(sum((s) => s.haulOutM3!), 6);
+    expect(plan.totals.haulInM3).toBeCloseTo(sum((s) => s.haulInM3), 6);
+    expect(plan.totals.haulOutM3).toBeCloseTo(sum((s) => s.haulOutM3), 6);
     expect(plan.totals.haulInM3).toBeLessThan(sum((s) => s.result.haulInM3));
     expect(plan.totals.haulOutM3).toBeLessThan(sum((s) => s.result.haulOutM3));
     // The refined AB factories together ship the 5,280 a day the specialized one takes.
     const refined = slots.filter((s) => s.result.spec.productId === XAB);
-    expect(refined.reduce((total, s) => total + s.haulOutM3!, 0)).toBeCloseTo(5_280 * 3 * 0.75, 4);
-    expect(refined.reduce((total, s) => total + s.haulInM3!, 0)).toBeCloseTo(84_480 * 3 * 0.19, 4);
+    expect(refined.reduce((total, s) => total + s.haulOutM3, 0)).toBeCloseTo(5_280 * 3 * 0.75, 4);
+    expect(refined.reduce((total, s) => total + s.haulInM3, 0)).toBeCloseTo(84_480 * 3 * 0.19, 4);
   });
 
   it("is the setup's own for a slot outside a chain", () => {

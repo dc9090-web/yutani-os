@@ -252,6 +252,7 @@ const INDEXES: { name: string; table: SdeTableName; expr: string }[] = [
   { name: "sde_type_attributes_attribute_idx", table: "sde_type_attributes", expr: "(attribute_id)" },
   { name: "sde_solar_systems_region_idx", table: "sde_solar_systems", expr: "(region_id)" },
   { name: "sde_stations_system_idx", table: "sde_stations", expr: "(solar_system_id)" },
+  { name: "sde_planets_system_idx", table: "sde_planets", expr: "(solar_system_id)" },
 ];
 
 const META_DDL = `CREATE TABLE IF NOT EXISTS public.sde_meta (

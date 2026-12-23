@@ -1,12 +1,13 @@
 "use client";
 import { piMoney } from "../../lib/pi/format.js";
+import type { ProductIndex } from "../../lib/pi/planner/fit.js";
 import { MAX_SYSTEMS, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { SCORE_PLANETS, type SystemScore } from "../../lib/pi/planner/systems.js";
 import type { PiPlanetType, PiSystem } from "../../lib/pi/types.js";
 import { secClass, secText } from "../../lib/view/format.js";
 import { ASSUMED_NOTE, Mark, RankingRow, useRanking, type Figures } from "./Ranking.js";
 import type { FailedSave } from "./use-observations.js";
-import { planetLabel } from "./words.js";
+import { nameOf, planetLabel } from "./words.js";
 
 const DASH = "—";
 const TOP = 10;
@@ -35,13 +36,19 @@ function NoneInRange({ systems, maxJumps }: { systems: PiSystem[]; maxJumps: num
   return <p className="yo-empty">{`No low-sec system within ${jumps(maxJumps)} of Jita. The nearest is ${jumps(nearest)} away.`}</p>;
 }
 
-/** The last reading that could not be saved. Its own row may belong to a system no longer on show. */
-function FailedLine({ failed, systems, onDismiss }: { failed: FailedSave; systems: PiSystem[]; onDismiss: () => void }) {
-  const [name] = systems.flatMap((s) => s.planets.filter((p) => p.id === failed.planetId).map((p) => planetLabel(s.name, p.index)));
+/** A reading that could not be saved. Its own row may belong to a system no longer on show. */
+function FailedLine({ failed: { planetId, typeId, reason }, systems, index, onDismiss }: {
+  failed: FailedSave;
+  systems: PiSystem[];
+  index: ProductIndex;
+  onDismiss: () => void;
+}) {
+  const [name = "a planet"] = systems.flatMap((s) => s.planets.filter((p) => p.id === planetId).map((p) => planetLabel(s.name, p.index)));
+  const what = `${typeId === null ? "customs tax" : `${nameOf(index, typeId)} reading`} for ${name}`;
   return (
     <div className="pi-failed">
-      <p role="status" className="yo-bad">{`Could not save the reading for ${name ?? "a planet"}: ${failed.reason}`}</p>
-      <button type="button" className="yo-btn pi-close" onClick={onDismiss}>Dismiss</button>
+      <p role="status" className="yo-bad">{`Could not save the ${what}: ${reason}`}</p>
+      <button type="button" className="yo-btn pi-close" aria-label={`Dismiss: ${what}`} onClick={onDismiss}>Dismiss</button>
     </div>
   );
 }
@@ -54,7 +61,7 @@ function inUseText(chosen: SystemScore[], byDefault: boolean): string {
 }
 
 /** "Where": the low-sec systems in range, by what one character could earn there. */
-export function SystemsTable({ systems, scored, chosen, settings, planetTypes, failed, onDismiss, selectedId, onSelect, onToggle }: {
+export function SystemsTable({ systems, scored, chosen, settings, index, planetTypes, failed, onDismiss, selectedId, onSelect, onToggle }: {
   /** Every system the server knows, in range or not. */
   systems: PiSystem[];
   /** Those in range. */
@@ -62,9 +69,10 @@ export function SystemsTable({ systems, scored, chosen, settings, planetTypes, f
   /** Those in use. */
   chosen: SystemScore[];
   settings: PlannerSettings;
+  index: ProductIndex;
   planetTypes: PiPlanetType[];
-  failed: FailedSave | null;
-  onDismiss: () => void;
+  failed: FailedSave[];
+  onDismiss: (row: string) => void;
   selectedId: number | null;
   onSelect: (id: number) => void;
   onToggle: (id: number) => void;
@@ -134,7 +142,7 @@ export function SystemsTable({ systems, scored, chosen, settings, planetTypes, f
           </div>
         </>
       )}
-      {failed === null ? null : <FailedLine failed={failed} systems={systems} onDismiss={onDismiss} />}
+      {failed.map((f) => <FailedLine key={f.row} failed={f} systems={systems} index={index} onDismiss={() => onDismiss(f.row)} />)}
     </section>
   );
 }

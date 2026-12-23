@@ -21,39 +21,53 @@ async function put(write: ObservationWrite): Promise<{ stored: PiObservations } 
   return { reason: body?.error ?? `the server answered ${res.status}` };
 }
 
-/** A save that did not go through: which planet's, and why. */
-export interface FailedSave { planetId: number; reason: string }
+/** One row of the fields: a planet's customs office, or one raw resource on it (`typeId`). */
+export function rowKey(planetId: number, typeId: number | null): string {
+  return typeId === null ? `planet:${planetId}` : `resource:${planetId}:${typeId}`;
+}
+
+/** A save that did not go through: which row's, and why. */
+export interface FailedSave { row: string; planetId: number; typeId: number | null; reason: string }
 
 /**
  * The owner's readings, replaced by the full set each successful save answers with. Saves go out one at
- * a time: an answer that came late would otherwise bring back what a newer one has replaced. The last
- * failure is kept until a save succeeds or it is dismissed, because its row may no longer be shown.
+ * a time: an answer that came late would otherwise bring back what a newer one has replaced. A failure
+ * is kept, because its row may no longer be shown, until that row is saved or `forget` is called for it:
+ * its edit was taken back, or the owner dismissed the message.
  */
 export function useObservations(initial: PiObservations): {
   observations: PiObservations;
   save: SaveObservation;
-  failed: FailedSave | null;
-  dismiss: () => void;
+  /** At most one a row, oldest first. */
+  failed: FailedSave[];
+  forget: (row: string) => void;
 } {
   const [observations, setObservations] = useState(initial);
-  const [failed, setFailed] = useState<FailedSave | null>(null);
+  const [failed, setFailed] = useState<FailedSave[]>([]);
   const last = useRef<Promise<unknown>>(Promise.resolve());
 
+  const forget = useCallback((row: string) => {
+    setFailed((all) => (all.some((f) => f.row === row) ? all.filter((f) => f.row !== row) : all));
+  }, []);
+
   const save = useCallback<SaveObservation>((write) => {
+    const typeId = write.kind === "resource" ? write.typeId : null;
+    const row = rowKey(write.planetId, typeId);
     const saving = last.current.then(async () => {
       const result = await put(write);
       if ("reason" in result) {
         console.error("[pi] could not save a reading", result.reason);
-        setFailed({ planetId: write.planetId, reason: result.reason });
-        return result.reason;
+        const { reason } = result;
+        setFailed((all) => [...all.filter((f) => f.row !== row), { row, planetId: write.planetId, typeId, reason }]);
+        return reason;
       }
       setObservations(result.stored);
-      setFailed(null);
+      forget(row);
       return null;
     });
     last.current = saving;
     return saving;
-  }, []);
+  }, [forget]);
 
-  return { observations, save, failed, dismiss: () => setFailed(null) };
+  return { observations, save, failed, forget };
 }

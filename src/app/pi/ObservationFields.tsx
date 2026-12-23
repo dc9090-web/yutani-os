@@ -5,10 +5,15 @@ import { parseObservationWrite, rateAtReference, type ObservationWrite } from ".
 import { LOWSEC_NPC_TAX, MAX_HEADS_PER_ECU, MAX_PROGRAM_HOURS, MIN_PROGRAM_HOURS, RATE_REFERENCE_DAYS } from "../../lib/pi/planner/rules.js";
 import type { PiObservations, PiSystemPlanet, PlanetObservation, ResourceObservation } from "../../lib/pi/types.js";
 import { grouped } from "../../lib/view/format.js";
-import type { SaveObservation } from "./use-observations.js";
+import { rowKey, type SaveObservation } from "./use-observations.js";
 import { nameOf } from "./words.js";
 
 const percentText = (fraction: number): string => String(Number((fraction * 100).toFixed(6)));
+
+/** What was typed as a number, thousands separators and all: "12,345" and "12 345" are 12345. NaN for
+ *  anything else, "1,5" included: that comma may be meant as a decimal point. */
+const numberFrom = (text: string): number =>
+  Number(/^\d{1,3}(?:([,\s])\d{3})(?:\1\d{3})*(?:\.\d+)?$/.test(text.trim()) ? text.replace(/[,\s]/g, "") : text);
 
 /**
  * Whether the focus has really left this row or field. It has not when it only moved on to the row's next
@@ -23,11 +28,15 @@ function useUnsaved(onUnsaved: OnUnsaved, row: string, unsaved: boolean) {
   useEffect(() => { onUnsaved(row, unsaved); }, [onUnsaved, row, unsaved]);
 }
 
+/** Tells that a row's failed save no longer matters, by its `rowKey`. */
+type OnForget = (row: string) => void;
+
 /**
  * One row's saves. A draft that is already on its way is not sent again (Enter, then the blur that
- * follows), and only the newest one's outcome is shown.
+ * follows), and only the newest one's outcome is shown. `forget` is for a draft that was taken back: its
+ * failure goes, here and wherever else it is shown.
  */
-function useSaving(onSave: SaveObservation) {
+function useSaving(onSave: SaveObservation, onForget: OnForget, row: string) {
   const [pending, setPending] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef<unknown>(null);
@@ -45,7 +54,7 @@ function useSaving(onSave: SaveObservation) {
     }
     if (reason === null) onSaved?.();
   };
-  return { busy: pending > 0, error, send, clearError: () => setError(null) };
+  return { busy: pending > 0, error, send, forget: () => { setError(null); onForget(row); } };
 }
 
 function SaveError({ reason }: { reason: string | null }) {
@@ -58,19 +67,20 @@ function Invalid({ id, children }: { id: string; children: string }) {
 }
 
 /** The planet's customs office: its tax, or that it is an NPC one with a fixed tax. */
-function Office({ planetId, name, stored, onSave, onUnsaved }: {
+function Office({ planetId, name, stored, onSave, onUnsaved, onForget }: {
   planetId: number;
   name: string;
   stored: PlanetObservation | undefined;
   onSave: SaveObservation;
   onUnsaved: OnUnsaved;
+  onForget: OnForget;
 }) {
   const id = useId();
   /** What is being typed; null while the field just shows what is stored. */
   const [draft, setDraft] = useState<string | null>(null);
   /** The tick on its way to the server. */
   const [ticked, setTicked] = useState<boolean | null>(null);
-  const { busy, error, send, clearError } = useSaving(onSave);
+  const { busy, error, send, forget } = useSaving(onSave, onForget, rowKey(planetId, null));
   useUnsaved(onUnsaved, "office", draft !== null || ticked !== null);
 
   const npc = ticked ?? stored?.npcOffice ?? false;
@@ -81,7 +91,7 @@ function Office({ planetId, name, stored, onSave, onUnsaved }: {
   const writeOf = (typed: string): ObservationWrite | null =>
     parseObservationWrite({
       kind: "planet", planetId,
-      value: typed.trim() === "" ? null : { customsTax: Number(typed) / 100, npcOffice: false },
+      value: typed.trim() === "" ? null : { customsTax: numberFrom(typed) / 100, npcOffice: false },
     });
 
   const invalid = !npc && draft !== null && writeOf(draft) === null;
@@ -94,7 +104,7 @@ function Office({ planetId, name, stored, onSave, onUnsaved }: {
     // While a save is under way `stored` is about to change, so only the server can tell.
     if (same && !busy) {
       setDraft(null);
-      clearError();
+      forget();
     } else void send(write, draft, () => setDraft((now) => (now === draft ? null : now)));
   };
   const tick = async (npcOffice: boolean) => {
@@ -131,7 +141,7 @@ function Office({ planetId, name, stored, onSave, onUnsaved }: {
 
 /** `range`: what the field takes. `other`: valid values for the rest of the row, to judge one field alone. */
 const READING = [
-  { key: "unitsPerHour", label: "Units per hour", range: "Units per hour must be above 0", other: { heads: 1, programHours: 1 } },
+  { key: "unitsPerHour", label: "Units per hour", range: "Units per hour must be a number above 0", other: { heads: 1, programHours: 1 } },
   { key: "heads", label: "Heads", range: `Heads must be a whole number, 1–${MAX_HEADS_PER_ECU}`, other: { unitsPerHour: 1, programHours: 1 } },
   {
     key: "programHours", label: "Program, hours", range: `Program must be ${MIN_PROGRAM_HOURS}–${MAX_PROGRAM_HOURS} hours`,
@@ -142,7 +152,7 @@ type ReadingText = Record<(typeof READING)[number]["key"], string>;
 const NO_READING: ReadingText = { unitsPerHour: "", heads: "", programHours: "" };
 
 /** What the extractor window showed for one raw resource: three figures that only mean something together. */
-function Reading({ planetId, typeId, resource, planet, stored, onSave, onUnsaved }: {
+function Reading({ planetId, typeId, resource, planet, stored, onSave, onUnsaved, onForget }: {
   planetId: number;
   typeId: number;
   resource: string;
@@ -150,12 +160,13 @@ function Reading({ planetId, typeId, resource, planet, stored, onSave, onUnsaved
   stored: ResourceObservation | undefined;
   onSave: SaveObservation;
   onUnsaved: OnUnsaved;
+  onForget: OnForget;
 }) {
   const id = useId();
   const [draft, setDraft] = useState<ReadingText | null>(null);
   /** Set once the row was left with fields still to fill in. */
   const [incomplete, setIncomplete] = useState(false);
-  const { busy, error, send, clearError } = useSaving(onSave);
+  const { busy, error, send, forget } = useSaving(onSave, onForget, rowKey(planetId, typeId));
   useUnsaved(onUnsaved, String(typeId), draft !== null);
 
   const kept: ReadingText = stored === undefined ? NO_READING : {
@@ -164,9 +175,9 @@ function Reading({ planetId, typeId, resource, planet, stored, onSave, onUnsaved
   const text = draft ?? kept;
   const parse = (value: object | null) => parseObservationWrite({ kind: "resource", planetId, typeId, value });
   const isInvalid = ({ key, other }: (typeof READING)[number]) =>
-    text[key].trim() !== "" && parse({ ...other, [key]: Number(text[key]) }) === null;
+    text[key].trim() !== "" && parse({ ...other, [key]: numberFrom(text[key]) }) === null;
 
-  const drop = () => { setDraft(null); clearError(); };
+  const drop = () => { setDraft(null); forget(); };
 
   const commit = () => {
     if (draft === null) return;
@@ -182,7 +193,7 @@ function Reading({ planetId, typeId, resource, planet, stored, onSave, onUnsaved
       return;
     }
     if (filled < READING.length) return;
-    const write = parse({ unitsPerHour: Number(draft.unitsPerHour), heads: Number(draft.heads), programHours: Number(draft.programHours) });
+    const write = parse({ unitsPerHour: numberFrom(draft.unitsPerHour), heads: numberFrom(draft.heads), programHours: numberFrom(draft.programHours) });
     if (write?.kind !== "resource" || write.value === null) return;
     const { value } = write;
     if (stored && !busy && READING.every(({ key }) => value[key] === stored[key])) drop();
@@ -218,7 +229,7 @@ function Reading({ planetId, typeId, resource, planet, stored, onSave, onUnsaved
 }
 
 /** What the owner reads in-game for one planet. Saved on leaving a row or on Enter, not per keystroke. */
-export function ObservationFields({ planet, name, raws, index, observations, onSave, onUnsaved }: {
+export function ObservationFields({ planet, name, raws, index, observations, onSave, onUnsaved, onForget }: {
   planet: PiSystemPlanet;
   /** "Tama IV". */
   name: string;
@@ -229,12 +240,13 @@ export function ObservationFields({ planet, name, raws, index, observations, onS
   onSave: SaveObservation;
   /** Must keep its identity between renders. */
   onUnsaved: OnUnsaved;
+  onForget: OnForget;
 }) {
   return (
     <div className="pi-observations">
       <Office
         planetId={planet.id} name={name} stored={observations.planets.find((p) => p.planetId === planet.id)}
-        onSave={onSave} onUnsaved={onUnsaved}
+        onSave={onSave} onUnsaved={onUnsaved} onForget={onForget}
       />
       <div className="pi-readings">
         {/* The fields carry these words themselves. */}
@@ -246,7 +258,7 @@ export function ObservationFields({ planet, name, raws, index, observations, onS
           <Reading
             key={typeId} planetId={planet.id} typeId={typeId} resource={nameOf(index, typeId)} planet={name}
             stored={observations.resources.find((r) => r.planetId === planet.id && r.typeId === typeId)}
-            onSave={onSave} onUnsaved={onUnsaved}
+            onSave={onSave} onUnsaved={onUnsaved} onForget={onForget}
           />
         ))}
       </div>

@@ -17,10 +17,12 @@ interface Shared {
   index: ProductIndex;
   observations: PiObservations;
   onSave: SaveObservation;
+  /** A row's failed save no longer matters. */
+  onForget: (row: string) => void;
 }
 
 /** One planet: a row, and under it, folded away until asked for, the fields for its readings. */
-function Planet({ planet, best, name, market, index, observations, onSave }: PlanetBest & Shared & { name: string }) {
+function Planet({ planet, best, name, market, index, observations, onSave, onForget }: PlanetBest & Shared & { name: string }) {
   const fieldsId = useId();
   const raws = [...rawsOn(market, planet.typeId)];
   const observed = observations.planets.some((p) => p.planetId === planet.id)
@@ -59,7 +61,8 @@ function Planet({ planet, best, name, market, index, observations, onSave }: Pla
       <tr role="row" id={fieldsId} className="pi-observations-row" hidden={!open} onChange={() => setWanted(true)}>
         <td role="cell" colSpan={5}>
           <ObservationFields
-            planet={planet} name={name} raws={raws} index={index} observations={observations} onSave={onSave} onUnsaved={onUnsaved}
+            planet={planet} name={name} raws={raws} index={index} observations={observations}
+            onSave={onSave} onUnsaved={onUnsaved} onForget={onForget}
           />
         </td>
       </tr>

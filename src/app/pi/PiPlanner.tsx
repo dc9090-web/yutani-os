@@ -19,7 +19,6 @@ import { forget, store, storedJson } from "./storage.js";
 import { SystemPlanets } from "./SystemPlanets.js";
 import { SystemsTable } from "./SystemsTable.js";
 import { useObservations } from "./use-observations.js";
-import { haulText, slotHaul } from "./words.js";
 
 const SETTINGS_KEY = "pi.planner";
 
@@ -44,7 +43,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded }:
   const { selected: open, select, opener, close } = usePanel<Open>();
   /** The system whose planets are listed. */
   const [systemId, setSystemId] = useState<number | null>(null);
-  const { observations, save, failed, dismiss } = useObservations(loaded);
+  const { observations, save, failed, forget: forgetFailed } = useObservations(loaded);
 
   useEffect(() => { setSettings(parseSettings(storedJson(SETTINGS_KEY))); }, []);
 
@@ -110,13 +109,14 @@ export function PiPlanner({ market, characters, systems, observations: loaded }:
             selectedId={chainId} opener={opener} onSelect={(id) => select(id === chainId ? null : { chain: id })}
           />
           <SystemsTable
-            systems={systems} scored={scored} chosen={chosen} settings={settings} planetTypes={planetTypes}
-            failed={failed} onDismiss={dismiss} selectedId={systemId} onSelect={(id) => setSystemId(id === systemId ? null : id)}
+            systems={systems} scored={scored} chosen={chosen} settings={settings} index={index} planetTypes={planetTypes}
+            failed={failed} onDismiss={forgetFailed} selectedId={systemId} onSelect={(id) => setSystemId(id === systemId ? null : id)}
             onToggle={(id) => change(toggleSystem(settings, id, scored))}
           />
           {system === undefined ? null : (
             <SystemPlanets
-              key={system.system.id} scored={system} market={market} index={index} observations={observations} onSave={save}
+              key={system.system.id} scored={system} market={market} index={index} observations={observations}
+              onSave={save} onForget={forgetFailed}
             />
           )}
         </>
@@ -135,7 +135,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded }:
         <SetupPanel
           setup={planned.slot.result} index={index} planetTypes={planetTypes} selling={settings.selling}
           assumes={assumes(planned.slot.result.assumptions, planned.character)}
-          chain={planned.slot.chainProductId === null ? null : { productId: planned.slot.chainProductId, haul: haulText(slotHaul(planned.slot)) }}
+          slot={planned.slot}
           onClose={close}
         />
       )}

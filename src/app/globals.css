@@ -657,7 +657,7 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-row.is-planet:hover { background: transparent; }
 .pi-row.is-planet > th { height: 48px; padding-top: 4px; padding-bottom: 4px; border: 0; font: 500 13.5px/1.4 var(--yo-font-ui); letter-spacing: normal; text-transform: none; color: var(--yo-text); }
 .pi-row.is-planet > td { border: 0; }
-.is-planets tbody { border-bottom: 1px solid var(--yo-border-row); }
+.pi-table.is-planets tbody { border-bottom: 1px solid var(--yo-border-row); }
 .pi-fold { width: 96px; }
 .pi-table .pi-fold { text-align: right; }
 .pi-fold [aria-expanded="true"] { background: var(--yo-surface-control); }
@@ -666,17 +666,20 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-failed p { margin: 0; }
 /* The Planner tab: the plan */
 .pi-warnings { margin: 0; padding: 12px 16px; list-style: none; border: 1px solid var(--yo-border-control); border-radius: var(--yo-radius-control); font-size: 13px; line-height: 1.7; color: var(--yo-text-2); }
+.pi-warnings details { display: inline; }
+.pi-warnings summary { display: inline; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pi-warning-names { display: block; padding-left: 16px; color: var(--yo-text-muted); }
 .pi-plan-character { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
 .pi-plan-character .yo-card-title { font-size: 16px; }
 .pi-row.is-empty { cursor: default; color: var(--yo-text-label); }
 .pi-row.is-empty:hover { background: transparent; }
 @media (min-width: 761px) {
   /* Every character's columns line up. */
-  .is-plan { table-layout: fixed; }
-  .is-plan th:nth-child(1) { width: 9%; }
-  .is-plan th:nth-child(3) { width: 27%; }
-  .is-plan th:nth-child(4) { width: 14%; }
-  .is-plan th:nth-child(5) { width: 25%; }
+  .pi-table.is-plan { table-layout: fixed; }
+  .pi-table.is-plan th:nth-child(1) { width: 9%; }
+  .pi-table.is-plan th:nth-child(3) { width: 27%; }
+  .pi-table.is-plan th:nth-child(4) { width: 14%; }
+  .pi-table.is-plan th:nth-child(5) { width: 25%; }
 }
 .pi-observations-row > td { height: auto; padding: 4px 8px 16px; border: 0; }
 .pi-observations { display: flex; flex-wrap: wrap; gap: 16px 40px; }
@@ -743,7 +746,7 @@ a:not([class]):hover { color: var(--yo-text); }
   .is-systems .pi-row { padding-left: 8px; }
   .pi-table.is-systems .pi-from { flex-basis: 100%; }
   /* Nothing to sort by, so no header is left. */
-  .is-planets thead, .is-plan thead { display: none; }
+  .pi-table.is-planets thead, .pi-table.is-plan thead { display: none; }
   .pi-row.is-planet { border-bottom: 0; }
   .is-planet .pi-from::before { content: "Best setup "; color: var(--yo-text-label); }
   .pi-row.is-planet > th { display: block; height: auto; padding: 0; }

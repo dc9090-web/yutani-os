@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
-import { planWarningText } from "../../../src/app/pi/words.js";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { Warnings } from "../../../src/app/pi/PlanSection.js";
+import { planWarningLines } from "../../../src/app/pi/words.js";
 import { indexProducts } from "../../../src/lib/pi/planner/fit.js";
 import type { PlanWarning } from "../../../src/lib/pi/planner/plan.js";
 import { DEFAULT_SETTINGS } from "../../../src/lib/pi/planner/settings.js";
@@ -88,10 +89,10 @@ describe("PlanSection", () => {
   it("changes with the market share cap", () => {
     show({ data: thin() });
     const before = text();
-    expect(warnings()).toContain("Refined AB: the plan stops at 5% of what is on the market per reset.");
+    expect(warnings()).toContain("The plan stops selling at 5% of what is on the market per reset: Refined AB, Refined AC.");
     fireEvent.change(screen.getByLabelText("Market share cap"), { target: { value: "100" } });
     expect(text()).not.toEqual(before);
-    expect(warnings().join()).not.toContain("the plan stops at");
+    expect(warnings().join()).not.toContain("The plan stops selling");
   });
 
   it("opens a slot's own figures, and gives the focus back on Escape", () => {
@@ -153,8 +154,34 @@ describe("PlanSection", () => {
     fireEvent.click(factory);
     expect(panel()).toHaveTextContent("22 Advanced Industry Facilities");
     expect(panel()).toHaveTextContent(`Hauling per reset: ${factory.querySelector(".pi-haul")!.textContent!.replace("*", "").replace(/\s/g, " ")}`);
-    expect(panel()).toHaveTextContent("No money is shown for this planet alone: it is one stage of the Refined AB chain, which is sold as a whole.");
-    expect(panel()).not.toHaveTextContent(/Revenue|per day:|Working capital/);
+    expect(panel()).toHaveTextContent("One stage of the Refined AB chain. The revenue is for Refined AB and any surplus the extraction planets sell.");
+    expect(panel()).not.toHaveTextContent(/per day:|Working capital/);
+
+    const money = within(panel()!).getByText(/^Revenue/).textContent!;
+    const [start, customs, fees, profit, planets, share] =
+      /^Revenue (\S+)M − customs (\S+)M − fees (\S+)M = (\S+)M per day ÷ (\d+) planets = (\S+)M for this planet$/.exec(money)!.slice(1).map(Number);
+    expect(start! - customs! - fees!).toBeCloseTo(profit!, 6);
+    expect(planets).toBe(chain.length);
+    expect(share).toBe(million(cell(factory, "Profit")!));
+    expect(Math.abs(profit! - share! * planets!)).toBeLessThan(0.005 * (planets! + 1));
+  });
+
+  it("adds up its rows when nothing is bought too", () => {
+    store({ inputs: "own" });
+    show(wide);
+    const sum = (of: (row: HTMLElement) => number) => slots().filter((r) => r.textContent !== "Empty").reduce((n, r) => n + of(r), 0);
+    expect(slots()).toHaveLength(16);
+    expect(Math.abs(million(total("Profit per day")) - sum((r) => million(cell(r, "Profit")!)))).toBeLessThan(0.09);
+    const [, into, out] = /^([\d,]+)\sm³\sin\s· ([\d,]+)\sm³\sout\*$/.exec(total("Hauling per reset"))!.map((t) => Number(t.replaceAll(",", "")));
+    expect(Math.abs(into! - sum((r) => haul(r).in))).toBeLessThanOrEqual(8);
+    expect(Math.abs(out! - sum((r) => haul(r).out))).toBeLessThanOrEqual(8);
+  });
+
+  it("has no note on goods moved between planets while no chain is placed", () => {
+    store({ inputs: "own" });
+    show();
+    expect(section()).not.toHaveTextContent("share of the");
+    expect(section()).not.toHaveTextContent("Hauling counts goods");
   });
 
   it("says when a whole chain does not fit", () => {
@@ -185,25 +212,75 @@ describe("PlanSection", () => {
   });
 });
 
-describe("planWarningText", () => {
-  const index = indexProducts(PRODUCTS);
-  const cases: [PlanWarning, string][] = [
-    [{ kind: "shareCap", productId: XAB, side: "sold" }, "Refined AB: the plan stops at 5% of what is on the market per reset."],
-    [{ kind: "shareCap", productId: XAB, side: "bought" }, "Refined AB: the plan stops buying at 5% of what is on the market per reset."],
-    [{ kind: "noBook", productId: XAB }, "Refined AB: the order book has none on the side the plan trades with, so the plan leaves it out."],
+describe("planWarningLines", () => {
+  const systems = [lowsecSystem(1, [PLANET_AB])];
+  const bought = DEFAULT_SETTINGS;
+  const own = { ...DEFAULT_SETTINGS, inputs: "own" as const };
+  const lines = (warnings: PlanWarning[], settings = bought, at = systems) => planWarningLines(warnings, indexProducts(PRODUCTS), settings, at);
+  const cases: [PlanWarning, string, string[]?][] = [
+    [{ kind: "shareCap", productId: XAB, side: "sold" }, "The plan stops selling at 5% of what is on the market per reset", ["Refined AB"]],
+    [{ kind: "shareCap", productId: XAB, side: "bought" }, "The plan stops buying at 5% of what is on the market per reset", ["Refined AB"]],
+    [{ kind: "noBook", productId: XAB }, "The market has nothing on the side of the order book the plan needs, so the plan cannot trade there", ["Refined AB"]],
+    [{ kind: "sellsAndBuys", productId: XAB }, "The plan both sells and buys, because it does not move goods between your own planets", ["Refined AB"]],
     [{ kind: "missingPrice", count: 1 }, "1 setup or chain left out: a price is missing."],
     [{ kind: "missingPrice", count: 3 }, "3 setups or chains left out: a price is missing."],
     [{ kind: "extractionFull", unusedSlots: 4 }, "Extraction ran out of planets while 4 slots were still free. Add a system under Where."],
     [{ kind: "extractionFull", unusedSlots: 1 }, "Extraction ran out of planets while 1 slot was still free. Add a system under Where."],
-    [{ kind: "chainTooBig", productId: SP2, planets: 49 }, "Specialized: a full chain needs 49 planets, more than this plan can give it. Buying inputs in Jita, or choosing more systems, changes that."],
+    [{ kind: "chainTooBig", productId: SP2, planets: 49 }, "Specialized: a full chain needs 49 planets, more than this plan can give it. Buying inputs in Jita, or choosing more systems, changes that. The count is at the assumed extraction rate."],
     [{ kind: "noSystem" }, "No low-sec system chosen: extraction has nowhere to go."],
     [{ kind: "emptySlots", count: 3, reason: "nothingProfits" }, "3 slots are empty: nothing else makes a profit."],
     [{ kind: "emptySlots", count: 1, reason: "capReached" }, "1 slot is empty: the market share cap, or an empty order book, keeps out what else would make a profit."],
-    [{ kind: "sellsAndBuys", productId: XAB }, "Refined AB: the plan both sells and buys it. It does not move goods between your own planets."],
     [{ kind: "assumedRate", slots: 8 }, "8 planets rest on the assumed extraction rate."],
     [{ kind: "assumedTax", slots: 1 }, "1 planet rests on an assumed customs tax."],
   ];
-  it.each(cases)("words %o", (warning, sentence) => {
-    expect(planWarningText(warning, index, DEFAULT_SETTINGS)).toBe(sentence);
+  it.each(cases)("words %o", (warning, sentence, names = []) => {
+    expect(lines([warning])).toEqual([{ sentence, names }]);
+  });
+
+  it("names every product of a kind and side in one line", () => {
+    const cap = (productId: number, side: "sold" | "bought"): PlanWarning => ({ kind: "shareCap", productId, side });
+    expect(lines([cap(XAB, "sold"), cap(RA, "bought"), cap(XAC, "sold"), cap(RB, "bought")]).map((l) => l.names))
+      .toEqual([["Refined AB", "Refined AC"], ["Raw A", "Raw B"]]);
+  });
+
+  it("puts what limits the plan first, then the assumptions, then the market", () => {
+    const order = ["No low-sec", "Extraction", "Specialized", "3 slots", "8 planets", "1 planet", "The plan stops", "The market has", "The plan both", "3 setups"];
+    const one = (kind: PlanWarning["kind"]) => cases.filter(([w]) => w.kind === kind).at(-1)![0];
+    const shuffled = (["missingPrice", "sellsAndBuys", "noBook", "shareCap", "assumedTax", "assumedRate", "emptySlots", "chainTooBig", "extractionFull", "noSystem"] as const).map(one);
+    const got = lines(shuffled).map((l) => l.sentence);
+    expect(got).toHaveLength(order.length);
+    got.forEach((sentence, i) => expect(sentence.startsWith(i === 3 ? "1 slot" : i === 5 ? "1 planet" : order[i]!)).toBe(true));
+  });
+
+  it("blames empty slots on the lack of planets when nothing is bought and none is left", () => {
+    const empty: PlanWarning = { kind: "emptySlots", count: 3, reason: "nothingProfits" };
+    const full: PlanWarning = { kind: "extractionFull", unusedSlots: 3 };
+    const last = (...args: Parameters<typeof lines>) => lines(...args).at(-1)!.sentence;
+    expect(last([full, empty], own)).toBe("3 slots are empty: extraction has no planet left.");
+    expect(last([empty], own, [lowsecSystem(1, [])])).toBe("3 slots are empty: extraction has no planet left.");
+    expect(last([empty], own)).toBe("3 slots are empty: nothing else makes a profit.");
+    expect(last([full, empty], bought)).toBe("3 slots are empty: nothing else makes a profit.");
+  });
+});
+
+describe("Warnings", () => {
+  const products = PRODUCTS.map((p) => p.typeId);
+  const list = (count: number) => render(
+    <Warnings warnings={products.slice(0, count).map((productId) => ({ kind: "noBook", productId }))} index={indexProducts(PRODUCTS)} settings={DEFAULT_SETTINGS} systems={[]} />,
+  );
+
+  it("lists eight names in the line, and the whole list behind the rest", () => {
+    list(9);
+    const item = screen.getByRole("listitem");
+    expect(item).toHaveTextContent("Refined AC and 1 more");
+    const details = item.querySelector("details")!;
+    expect(details.open).toBe(false);
+    expect(details).toHaveTextContent(/Raw A, .*Refined AC, Specialized$/);
+  });
+
+  it("needs no list for eight", () => {
+    list(8);
+    expect(screen.getByRole("listitem")).toHaveTextContent(/Refined AC\.$/);
+    expect(document.querySelector("details")).toBeNull();
   });
 });

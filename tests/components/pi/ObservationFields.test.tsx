@@ -8,8 +8,9 @@ import { PLANET_AB, PRODUCTS, RA, RB } from "../../pi/planner/fixtures.js";
 import { NO_OBSERVATIONS } from "./support.js";
 
 const onSave = vi.fn<(write: ObservationWrite) => Promise<string | null>>();
+const onForget = vi.fn<(row: string) => void>();
 const fields = (observations: PiObservations = NO_OBSERVATIONS) => (
-  <ObservationFields planet={{ id: 301, typeId: PLANET_AB, index: 1 }} name="Poor I" raws={[RA, RB]} index={indexProducts(PRODUCTS)} observations={observations} onSave={onSave} onUnsaved={() => {}} />
+  <ObservationFields planet={{ id: 301, typeId: PLANET_AB, index: 1 }} name="Poor I" raws={[RA, RB]} index={indexProducts(PRODUCTS)} observations={observations} onSave={onSave} onUnsaved={() => {}} onForget={onForget} />
 );
 const show = (observations?: PiObservations) => render(fields(observations));
 
@@ -28,7 +29,7 @@ const reading = { planetId: 301, typeId: RA, unitsPerHour: 15_560, heads: 10, pr
 const withReading: PiObservations = { planets: [], resources: [reading] };
 const withTax: PiObservations = { planets: [{ planetId: 301, customsTax: 0.07, npcOffice: false }], resources: [] };
 
-beforeEach(() => { onSave.mockReset().mockResolvedValue(null); });
+beforeEach(() => { onForget.mockReset(); onSave.mockReset().mockResolvedValue(null); });
 
 describe("ObservationFields: customs office", () => {
   it("shows the stored tax as a percentage and sends nothing when it is left as it was", async () => {
@@ -234,7 +235,7 @@ describe("ObservationFields: extraction", () => {
   });
 
   it.each([
-    ["Units per hour", "0", "Units per hour must be above 0"],
+    ["Units per hour", "0", "Units per hour must be a number above 0"],
     ["Heads", "11", "Heads must be a whole number, 1–10"],
     ["Program", "400", "Program must be 1–336 hours"],
   ])("says what %s takes", (label, value, note) => {
@@ -242,6 +243,22 @@ describe("ObservationFields: extraction", () => {
     expect(field(label)).not.toHaveAccessibleDescription();
     type(field(label), value);
     expect(field(label)).toHaveAccessibleDescription(note);
+  });
+
+  it.each(["12,345", "12 345", "12\u00a0345", " 12345 "])("reads %j as 12345", async (value) => {
+    show(withReading);
+    type(field("Units per hour"), value);
+    expect(field("Units per hour")).not.toHaveAttribute("aria-invalid");
+    await leave(field("Units per hour"));
+    expect(onSave.mock.calls[0]![0]).toMatchObject({ value: { unitsPerHour: 12_345 } });
+  });
+
+  it.each(["12,34", "1,5", "1,2345", "12 34"])("does not guess at %j", async (value) => {
+    show(withReading);
+    type(field("Units per hour"), value);
+    await leave(field("Units per hour"));
+    expect(field("Units per hour")).toHaveAttribute("aria-invalid", "true");
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("clears the reading when the units are emptied", async () => {

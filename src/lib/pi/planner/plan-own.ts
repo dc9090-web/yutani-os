@@ -18,7 +18,7 @@ import type { PiMarketData, PiPrice, PiProduct, PiSystemPlanet } from "../types.
 import { evaluateChains, type ChainResult, type ChainStage } from "./chains.js";
 import { exportFee } from "./fees.js";
 import { indexProducts } from "./fit.js";
-import type { ChainTooBig, Draft, PlanInput, PlanSlot, Seat, Trade } from "./plan.js";
+import type { ChainTooBig, Draft, PlacedChain, PlanInput, PlanSlot, Seat, Trade } from "./plan.js";
 import { economicsFor, evaluateSetup, listSetups, marketFees, sellPrice, type SetupResult } from "./setups.js";
 import { planetEconomics } from "./systems.js";
 
@@ -40,8 +40,7 @@ interface Layout {
   productId: number;
   planets: ChainPlanet[];
   trades: Trade[];
-  /** ISK per day, whole chain. */
-  profit: number;
+  money: PlacedChain;
 }
 
 /** A chain in whole planets at the assumed rate and tax, wherever they might come from. */
@@ -240,19 +239,20 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
     }
     sell(chain.productId, chain.unitsPerDay, priceOf(chain.productId)!);
 
-    const profit = revenue - customs - marketFees(eco, revenue, 0);
-    return { productId: chain.productId, planets: chosen, trades, profit };
+    const fees = marketFees(eco, revenue, 0);
+    const money = { revenue, customs, fees, profit: revenue - customs - fees, planets: chosen.length };
+    return { productId: chain.productId, planets: chosen, trades, money };
   };
 
   /** Places the best chain that fits. "capped" when only the share cap kept profitable ones out. */
   const placeBest = (chains: ChainResult[], free: PlacedPlanet[]): "placed" | "capped" | "none" => {
-    const perPlanet = (l: Layout) => l.profit / l.planets.length;
+    const perPlanet = ({ money }: Layout) => money.profit / money.planets;
     const layouts = chains
       .flatMap((chain) => (priceOf(chain.productId) === null ? [] : (layOut(chain, free) ?? [])))
-      .filter((layout) => layout.profit > 0)
+      .filter((layout) => layout.money.profit > 0)
       .sort((a, b) => perPlanet(b) - perPlanet(a) || a.productId - b.productId);
     for (const layout of layouts) {
-      const { productId, trades } = layout;
+      const { productId, trades, money } = layout;
       const against = draft.refusals(trades);
       if (against.length > 0) {
         draft.refuse(against);
@@ -260,7 +260,7 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
       }
       layout.planets.forEach(({ seat, result, place, load }, i) => {
         const slot: PlanSlot = {
-          characterId: seat.character.id, result, place, chainProductId: productId, profit: perPlanet(layout),
+          characterId: seat.character.id, result, place, chainProductId: productId, chain: money, profit: perPlanet(layout),
           haulInM3: result.haulInM3 * load, haulOutM3: result.haulOutM3 * load,
         };
         // The trades belong to the chain, not to one of its planets.

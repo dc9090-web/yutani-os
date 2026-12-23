@@ -5,7 +5,7 @@ import type { ProductIndex } from "../../lib/pi/planner/fit.js";
 import type { PlanSlot, PlanWarning } from "../../lib/pi/planner/plan.js";
 import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import type { SetupKind, SetupSpec } from "../../lib/pi/planner/setups.js";
-import type { PiPlanetType } from "../../lib/pi/types.js";
+import type { PiPlanetType, PiSystem } from "../../lib/pi/types.js";
 import { grouped } from "../../lib/view/format.js";
 
 export const KIND_LABEL: Readonly<Record<SetupKind, string>> = { extract: "Extract", factory: "Factory" };
@@ -43,40 +43,66 @@ export function haulText({ spec, haulInM3, haulOutM3 }: Haul): string {
 
 /** What a slot really hauls: a chain's planet may ship less than its setup could. */
 export function slotHaul({ result, haulInM3, haulOutM3 }: PlanSlot): Haul {
-  return { spec: result.spec, haulInM3: haulInM3 ?? result.haulInM3, haulOutM3: haulOutM3 ?? result.haulOutM3 };
+  return { spec: result.spec, haulInM3, haulOutM3 };
 }
 
-/** One sentence for each thing the plan has to say about itself. */
-export function planWarningText(w: PlanWarning, index: ProductIndex, { shareCap }: PlannerSettings): string {
+/** What limits the plan, then what it assumes, then what the market does to it. */
+const WARNING_ORDER: Readonly<Record<PlanWarning["kind"], number>> = {
+  noSystem: 0, extractionFull: 1, chainTooBig: 2, emptySlots: 3,
+  assumedRate: 4, assumedTax: 5,
+  shareCap: 6, noBook: 7, sellsAndBuys: 8, missingPrice: 9,
+};
+
+/** One warning in words. With `names`, the sentence is about those products and ends in their list. */
+export interface WarningLine { sentence: string; names: string[] }
+
+/** The warnings as the page lists them: in order of weight, and those that only differ in their product
+ *  as one. `systems`: those in use. */
+export function planWarningLines(
+  warnings: PlanWarning[], index: ProductIndex, { shareCap, inputs }: PlannerSettings, systems: PiSystem[],
+): WarningLine[] {
+  // With nothing bought, no planet left to extract on means nothing left to do, whatever would pay.
+  const noPlanetLeft = inputs === "own" && (warnings.some((w) => w.kind === "extractionFull") || systems.every((s) => s.planets.length === 0));
   const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   const areEmpty = (n: number) => `${count(n, "slot")} ${n === 1 ? "is" : "are"} empty`;
   const rest = (n: number) => `${count(n, "planet")} ${n === 1 ? "rests" : "rest"}`;
-  switch (w.kind) {
-    case "shareCap":
-      return `${nameOf(index, w.productId)}: the plan stops ${w.side === "bought" ? "buying " : ""}at ${piPercent(shareCap)} of what is on the market per reset.`;
-    case "noBook":
-      return `${nameOf(index, w.productId)}: the order book has none on the side the plan trades with, so the plan leaves it out.`;
-    case "missingPrice":
-      return `${w.count === 1 ? "1 setup or chain" : `${w.count} setups or chains`} left out: a price is missing.`;
-    case "extractionFull":
-      return `Extraction ran out of planets while ${count(w.unusedSlots, "slot")} ${w.unusedSlots === 1 ? "was" : "were"} still free. Add a system under Where.`;
-    case "chainTooBig":
-      return `${nameOf(index, w.productId)}: a full chain needs ${count(w.planets, "planet")}, more than this plan can give it. Buying inputs in Jita, or choosing more systems, changes that.`;
-    case "noSystem":
-      return "No low-sec system chosen: extraction has nowhere to go.";
-    case "emptySlots":
-      return w.reason === "nothingProfits"
-        ? `${areEmpty(w.count)}: nothing else makes a profit.`
-        : `${areEmpty(w.count)}: the market share cap, or an empty order book, keeps out what else would make a profit.`;
-    case "sellsAndBuys":
-      return `${nameOf(index, w.productId)}: the plan both sells and buys it. It does not move goods between your own planets.`;
-    case "assumedRate":
-      return `${rest(w.slots)} on the assumed extraction rate.`;
-    case "assumedTax":
-      return `${rest(w.slots)} on an assumed customs tax.`;
-    default: {
-      const unhandled: never = w;
-      return unhandled;
+
+  const sentenceOf = (w: PlanWarning): string => {
+    switch (w.kind) {
+      case "shareCap":
+        return `The plan stops ${w.side === "bought" ? "buying" : "selling"} at ${piPercent(shareCap)} of what is on the market per reset`;
+      case "noBook":
+        return "The market has nothing on the side of the order book the plan needs, so the plan cannot trade there";
+      case "sellsAndBuys":
+        return "The plan both sells and buys, because it does not move goods between your own planets";
+      case "missingPrice":
+        return `${w.count === 1 ? "1 setup or chain" : `${w.count} setups or chains`} left out: a price is missing.`;
+      case "extractionFull":
+        return `Extraction ran out of planets while ${count(w.unusedSlots, "slot")} ${w.unusedSlots === 1 ? "was" : "were"} still free. Add a system under Where.`;
+      case "chainTooBig":
+        return `${nameOf(index, w.productId)}: a full chain needs ${count(w.planets, "planet")}, more than this plan can give it. Buying inputs in Jita, or choosing more systems, changes that. The count is at the assumed extraction rate.`;
+      case "noSystem":
+        return "No low-sec system chosen: extraction has nowhere to go.";
+      case "emptySlots":
+        if (w.reason === "capReached") return `${areEmpty(w.count)}: the market share cap, or an empty order book, keeps out what else would make a profit.`;
+        return `${areEmpty(w.count)}: ${noPlanetLeft ? "extraction has no planet left" : "nothing else makes a profit"}.`;
+      case "assumedRate":
+        return `${rest(w.slots)} on the assumed extraction rate.`;
+      case "assumedTax":
+        return `${rest(w.slots)} on an assumed customs tax.`;
+      default: {
+        const unhandled: never = w;
+        return unhandled;
+      }
     }
+  };
+
+  const lines = new Map<string, WarningLine>();
+  for (const w of [...warnings].sort((a, b) => WARNING_ORDER[a.kind] - WARNING_ORDER[b.kind])) {
+    const sentence = sentenceOf(w);
+    const line = lines.get(sentence) ?? { sentence, names: [] };
+    if (w.kind === "shareCap" || w.kind === "noBook" || w.kind === "sellsAndBuys") line.names.push(nameOf(index, w.productId));
+    lines.set(sentence, line);
   }
+  return [...lines.values()];
 }

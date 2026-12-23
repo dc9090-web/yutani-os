@@ -151,6 +151,11 @@ describe("importSde", () => {
     ]);
   });
 
+  it("finds a system's planets by index", async () => {
+    const { rows } = await pool.query("SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'sde_planets_system_idx'");
+    expect(rows).toHaveLength(1);
+  });
+
   it("is repeatable: one row per key, imported_at moves forward", async () => {
     const { rows: before } = await pool.query<{ imported_at: Date }>("SELECT imported_at FROM sde_meta WHERE id = 1");
     await importSde(FIXTURE_ZIP, pool);

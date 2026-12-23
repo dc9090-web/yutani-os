@@ -174,8 +174,9 @@ For each setup the **fit** picks the building counts that maximise output within
 centre's power and CPU after the link allowance:
 
 - Extraction: for each raw resource a number of heads, spread over as many extractor units as they
-  need (10 heads per unit), Basic and Advanced facilities, one launchpad. Output is limited by both
-  what the heads deliver at the given rate and what the facilities can process.
+  need (10 heads per unit), Basic and Advanced facilities, at least one launchpad, plus storage
+  where it pays; one reset's output must fit in them. Output is limited by both what the
+  heads deliver at the given rate and what the facilities can process.
 - Factory: numbers of facilities at each stage of the recipe chain, plus launchpads and storage
   facilities (at least one launchpad). The inputs for one whole reset period must fit in the
   planet's storage; the fit trades storage against facilities and picks the best output per day.
@@ -289,7 +290,8 @@ zero).
 
 The Planner tab replaces its "coming" card. Top to bottom: settings; the setups table; the "make it
 all yourself" table; systems; the plan. Each table is sortable by its numeric columns and shows the
-top rows with a "show all" control.
+top rows with a "show all" control, except the plan's per-character tables: they show every slot, in
+slot order, and are not sortable.
 
 ```
 PI                                            [ Market | Planner | Colonies ]

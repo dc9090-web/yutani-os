@@ -89,24 +89,58 @@ describe("SystemPlanets", () => {
     await waitFor(() => expect(fold("Poor I")).toHaveAttribute("aria-expanded", "false"));
   });
 
-  it("keeps a failed save in sight under Where after switching system", async () => {
-    const fetch = stubEndpoint();
+  const refuse = (fetch: ReturnType<typeof stubEndpoint>) =>
     fetch.mockImplementationOnce(async () => Response.json({ error: "unknown planet or resource" }, { status: 404 }));
+  const line = (what: string) => `Could not save the ${what}: unknown planet or resource`;
+
+  it("keeps a failed save in sight under Where after switching system, until it is dismissed", async () => {
+    refuse(stubEndpoint());
     show();
     pickAndOpen("Poor", "Poor I");
     enter(tax("Poor I"), "3");
     pick("Rich");
-    const line = "Could not save the reading for Poor I: unknown planet or resource";
-    expect(await screen.findByText(line)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText(line)).toBeNull();
+    expect(await screen.findByText(line("customs tax for Poor I"))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss: customs tax for Poor I" }));
+    expect(screen.queryByText(line("customs tax for Poor I"))).toBeNull();
+  });
 
-    fetch.mockImplementationOnce(async () => Response.json({ error: "unknown planet or resource" }, { status: 404 }));
+  it("clears a failure under Where when its field goes back to what is stored", async () => {
+    refuse(stubEndpoint());
+    show({ observations: { ...NO_OBSERVATIONS, planets: [{ planetId: 301, customsTax: 0.07, npcOffice: false }] } });
+    pick("Poor");
+    enter(tax("Poor I"), "3");
+    expect(await screen.findByText(line("customs tax for Poor I"))).toBeInTheDocument();
+    enter(tax("Poor I"), "7");
+    expect(screen.queryByText(line("customs tax for Poor I"))).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps a failure when another planet's reading is saved, and clears it when its own is", async () => {
+    refuse(stubEndpoint());
+    show();
+    pickAndOpen("Middle", "Middle I", "Middle II");
+    enter(tax("Middle I"), "3");
+    expect(await screen.findByText(line("customs tax for Middle I"))).toBeInTheDocument();
+    enter(tax("Middle II"), "4");
+    await waitFor(() => expect(within(planetRow("Middle II")).getByText("observed")).toBeInTheDocument());
+    expect(screen.getByText(line("customs tax for Middle I"))).toBeInTheDocument();
+    enter(tax("Middle I"), "5");
+    await waitFor(() => expect(screen.queryByText(line("customs tax for Middle I"))).toBeNull());
+  });
+
+  it("shows every failure, by row", async () => {
+    const fetch = stubEndpoint();
+    refuse(fetch);
+    refuse(fetch);
+    show();
     pickAndOpen("Poor", "Poor I");
     enter(tax("Poor I"), "3");
-    expect(await screen.findByText(line)).toBeInTheDocument();
-    enter(tax("Poor I"), "4");
-    await waitFor(() => expect(screen.queryByText(line)).toBeNull());
+    const raw = within(screen.getByRole("group", { name: "Raw A, Poor I" }));
+    fireEvent.change(raw.getByLabelText("Units per hour"), { target: { value: "15000" } });
+    fireEvent.change(raw.getByLabelText("Heads"), { target: { value: "10" } });
+    enter(raw.getByLabelText(/^Program/), "72");
+    expect(await screen.findByText(line("Raw A reading for Poor I"))).toBeInTheDocument();
+    expect(screen.getByText(line("customs tax for Poor I"))).toBeInTheDocument();
   });
 
   it("goes when its system falls out of range", () => {

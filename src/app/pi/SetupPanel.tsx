@@ -2,13 +2,14 @@
 import { piMoney, piMoneySum } from "../../lib/pi/format.js";
 import type { ChainResult, ChainStage } from "../../lib/pi/planner/chains.js";
 import type { Fit, ProductIndex } from "../../lib/pi/planner/fit.js";
+import type { PlacedChain, PlanSlot } from "../../lib/pi/planner/plan.js";
 import { HIGHTECH_PLANET_NAMES } from "../../lib/pi/planner/rules.js";
 import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { buyPrice, sellPrice, type SetupResult } from "../../lib/pi/planner/setups.js";
 import type { PiPlanetType, PiProduct } from "../../lib/pi/types.js";
 import { grouped, isk } from "../../lib/view/format.js";
 import { PanelShell } from "./PanelShell.js";
-import { haulText, KIND_LABEL, nameOf, planetName, setupFrom } from "./words.js";
+import { haulText, KIND_LABEL, nameOf, planetName, setupFrom, slotHaul } from "./words.js";
 
 const counted = (n: number, one: string, many: string): string => `${grouped(n)} ${n === 1 ? one : many}`;
 /** Units per day: whole, or one decimal for the few a day of an advanced product. */
@@ -30,11 +31,12 @@ function buildingWords({ buildings: b, headsByRaw }: Fit, index: ProductIndex): 
   return words.filter(Boolean).join(", ");
 }
 
-/** "Revenue 29.04M − inputs 19.01M − … = 4.93M per day", from the figures the profit was made of. */
-function Arithmetic({ revenue, less }: { revenue: number; less: [label: string, value: number][] }) {
+/** "Revenue 29.04M − inputs 19.01M − … = 4.93M per day", from the figures the profit was made of. `after`
+ *  goes on from there. */
+function Arithmetic({ revenue, less, after = "" }: { revenue: number; less: [label: string, value: number][]; after?: string }) {
   const sum = piMoneySum(revenue, less.map(([, value]) => value));
   const parts = less.map(([label], i) => ` − ${label} ${sum.deductions[i]}`);
-  return <p className="yo-mono">{`Revenue ${sum.start}${parts.join("")} = ${sum.total} per day`}</p>;
+  return <p className="yo-mono">{`Revenue ${sum.start}${parts.join("")} = ${sum.total} per day${after}`}</p>;
 }
 
 /** "2,640 Refined AB at 11,000.00 ISK": units per day and the price of one. */
@@ -54,8 +56,23 @@ function Priced({ typeId, perDay, index, price }: {
   );
 }
 
+/** What a planet earns as one stage of a chain: the chain's own arithmetic, and an even share of it. */
+function ChainShare({ chain, productId, index }: { chain: PlacedChain; productId: number; index: ProductIndex }) {
+  const { revenue, customs, fees, profit, planets } = chain;
+  const name = nameOf(index, productId);
+  return (
+    <>
+      <p>One stage of the {name} chain. The revenue is for {name} and any surplus the extraction planets sell.</p>
+      <Arithmetic
+        revenue={revenue} less={[["customs", customs], ["fees", fees]]}
+        after={` ÷ ${planets} planets = ${piMoney(profit / planets)} for this planet`}
+      />
+    </>
+  );
+}
+
 /** One planet's buildings, goods and money. */
-export function SetupPanel({ setup, index, planetTypes, selling, assumes, chain, onClose }: {
+export function SetupPanel({ setup, index, planetTypes, selling, assumes, slot, onClose }: {
   setup: SetupResult;
   index: ProductIndex;
   planetTypes: PiPlanetType[];
@@ -63,14 +80,15 @@ export function SetupPanel({ setup, index, planetTypes, selling, assumes, chain,
   selling: PlannerSettings["selling"];
   /** The assumptions in words; empty for none. */
   assumes: string;
-  /** For a planet that is one stage of a chain: the chain's product, and what the planet hauls for it.
-   *  `setup` then describes it running alone in full, so of its figures only the buildings hold. */
-  chain?: { productId: number; haul: string } | null;
+  /** The slot of the plan it is for. As one stage of a chain, `setup` describes the planet running alone
+   *  in full, so of its figures only the buildings hold. */
+  slot?: PlanSlot;
   onClose: () => void;
 }) {
   const { spec, fit, inputsPerDay } = setup;
   const name = nameOf(index, spec.productId);
   const factory = spec.kind === "factory";
+  const chain = slot?.chain ?? null;
   const less: [string, number][] = [
     ...(factory ? [["inputs", setup.inputCost], ["import tax", setup.importTax]] as [string, number][] : []),
     ["export tax", setup.exportTax],
@@ -82,24 +100,18 @@ export function SetupPanel({ setup, index, planetTypes, selling, assumes, chain,
       <div className="pi-facts">
         <p>{buildingWords(fit, index)} · setup <span className="yo-mono">{piMoney(fit.cost)} ISK</span></p>
         {spec.needsHightechPlanet ? <p>Needs a {HIGHTECH_PLANET_NAMES.join(" or ")} planet.</p> : null}
-        {chain ? (
-          <p>
-            No money is shown for this planet alone: it is one stage of the {nameOf(index, chain.productId)} chain, which is sold as a
-            whole. Its row has an even share of the chain&apos;s profit.
-          </p>
-        ) : null}
         {factory && !chain ? (
           <p>In per day: {inputsPerDay.map((i, n) => (
             <span key={i.typeId}>{n === 0 ? "" : ", "}<Priced typeId={i.typeId} perDay={i.units} index={index} price={(p) => buyPrice(p, { selling })} /></span>
           ))}</p>
         ) : null}
-        {chain ? null : (
+        {chain ? <ChainShare chain={chain} productId={slot!.chainProductId!} index={index} /> : (
           <>
             <p>Out per day: <Priced typeId={spec.productId} perDay={setup.outputPerDay} index={index} price={(p) => sellPrice(p, { selling })} /></p>
             <Arithmetic revenue={setup.revenue} less={less} />
           </>
         )}
-        <p>Hauling per reset: <span className="yo-mono">{chain?.haul ?? haulText(setup)}</span></p>
+        <p>Hauling per reset: <span className="yo-mono">{haulText(slot ? slotHaul(slot) : setup)}</span></p>
         {factory && !chain ? <p>Working capital: <span className="yo-mono">{piMoney(setup.workingCapital)} ISK</span> for one reset&apos;s inputs</p> : null}
         {assumes === "" ? null : <p className="yo-muted">{assumes}</p>}
       </div>

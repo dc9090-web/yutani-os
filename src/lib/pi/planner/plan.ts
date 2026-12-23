@@ -25,6 +25,17 @@ import {
 } from "./setups.js";
 import { extractionOptions } from "./systems.js";
 
+/** The money of a whole chain as placed, in ISK per day: revenue − customs − fees = profit. */
+export interface PlacedChain {
+  /** From the final product and any surplus sold along the way. */
+  revenue: number;
+  customs: number;
+  fees: number;
+  profit: number;
+  /** How many slots share the profit evenly. */
+  planets: number;
+}
+
 export interface PlanSlot {
   characterId: number;
   result: SetupResult;
@@ -32,12 +43,14 @@ export interface PlanSlot {
   place: { systemId: number; planetId: number } | null;
   /** Own-extraction mode: the final product of the chain this slot belongs to. */
   chainProductId: number | null;
+  /** That chain's money, the same on each of its slots; null when `chainProductId` is. */
+  chain: PlacedChain | null;
   /** ISK per day this slot adds to the plan. */
   profit: number;
-  /** m³ per reset this slot really hauls; set on every slot of a plan. Less than the result's own
-   *  figures for a chain's planet that runs, or ships, only part of what it could. */
-  haulInM3?: number;
-  haulOutM3?: number;
+  /** m³ per reset this slot really hauls. Less than the result's own figures for a chain's planet that
+   *  runs, or ships, only part of what it could. */
+  haulInM3: number;
+  haulOutM3: number;
 }
 
 export type PlanWarning =
@@ -46,7 +59,8 @@ export type PlanWarning =
   /** Setups left out because a price is missing; extraction only for planet types on offer. With
    *  nothing bought: extraction setups, and products whose chain could be completed. */
   | { kind: "missingPrice"; count: number }
-  /** `unusedSlots`: free when the last usable planet was taken. Factories may have filled them since. */
+  /** `unusedSlots`: free when the last usable planet was taken; factories may have filled them since.
+   *  With nothing bought, when only a whole chain lacked planets: the slots left empty at the end. */
   | { kind: "extractionFull"; unusedSlots: number }
   /** Nothing bought: the chain with the best profit per planet needs more slots or planets than there
    *  are. `planets`: whole planets it takes at the assumed rate. */
@@ -301,7 +315,7 @@ function assignSetups(draft: Draft, candidates: Candidate[]): Assignment {
       draft.place(
         seat,
         {
-          characterId: seat.character.id, result, place, chainProductId: null, profit: result.profit,
+          characterId: seat.character.id, result, place, chainProductId: null, chain: null, profit: result.profit,
           haulInM3: result.haulInM3, haulOutM3: result.haulOutM3,
         },
         trades,
@@ -373,8 +387,8 @@ function totalsOf(slots: PlanSlot[]): PlanTotals {
     profitPerDay,
     profitPerMonth: DAYS_PER_MONTH * profitPerDay,
     setupCost: sum((s) => s.result.fit.cost),
-    haulInM3: sum((s) => s.haulInM3 ?? s.result.haulInM3),
-    haulOutM3: sum((s) => s.haulOutM3 ?? s.result.haulOutM3),
+    haulInM3: sum((s) => s.haulInM3),
+    haulOutM3: sum((s) => s.haulOutM3),
     // A chain buys nothing.
     workingCapital: sum((s) => (s.chainProductId === null ? s.result.workingCapital : 0)),
   };

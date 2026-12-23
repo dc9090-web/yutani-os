@@ -2,13 +2,13 @@
 import type { ReactNode, Ref } from "react";
 import { piMoney } from "../../lib/pi/format.js";
 import type { ProductIndex } from "../../lib/pi/planner/fit.js";
-import type { Plan, PlanSlot } from "../../lib/pi/planner/plan.js";
+import type { Plan, PlanSlot, PlanWarning } from "../../lib/pi/planner/plan.js";
 import { HIGHTECH_PLANET_NAMES } from "../../lib/pi/planner/rules.js";
 import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { slotsWithKeys } from "../../lib/pi/planner/view.js";
 import type { PiSystem } from "../../lib/pi/types.js";
 import { ASSUMED_NOTE, Mark, ProductCell, RankingRow, RateMark } from "./Ranking.js";
-import { haulText, KIND_LABEL, nameOf, planetLabel, planWarningText, slotHaul } from "./words.js";
+import { haulText, KIND_LABEL, nameOf, planetLabel, planWarningLines, slotHaul } from "./words.js";
 
 /** A share of a chain rests on the taxes, and nearly always the rates, of the chain's other planets too. */
 const isAssumed = ({ chainProductId, result }: PlanSlot): boolean => chainProductId !== null || result.assumptions.length > 0;
@@ -26,14 +26,15 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** What the whole plan comes to. */
-function Totals({ plan: { totals, characters }, own }: { plan: Plan; own: boolean }) {
+function Totals({ plan: { totals, characters } }: { plan: Plan }) {
   const slots = characters.flatMap((c) => c.slots);
   const assumed = slots.some(isAssumed);
   const rate = slots.some((s) => s.result.assumptions.includes("rate"));
+  const chained = slots.some((s) => s.chainProductId !== null);
   const notes = [
     assumed && ASSUMED_NOTE,
-    own && "Hauling counts goods moved between your own planets twice: out of one planet and into the next.",
-    slots.some((s) => s.chainProductId !== null) && "A chain's profit is shared evenly across its planets.",
+    chained && "Hauling counts goods moved between your own planets twice: out of one planet and into the next.",
+    chained && "A chain's profit is shared evenly across its planets.",
   ].filter((note) => note !== false);
   return (
     <>
@@ -46,6 +47,35 @@ function Totals({ plan: { totals, characters }, own }: { plan: Plan; own: boolea
       </dl>
       {notes.length === 0 ? null : <div className="pi-foot"><div>{notes.map((note) => <p key={note}>{note}</p>)}</div></div>}
     </>
+  );
+}
+
+/** Product names a warning lists before it folds the rest away. */
+const NAMES_SHOWN = 8;
+
+/** What the plan has to say about itself. */
+export function Warnings({ warnings, index, settings, systems }: {
+  warnings: PlanWarning[];
+  index: ProductIndex;
+  settings: PlannerSettings;
+  /** Those in use. */
+  systems: PiSystem[];
+}) {
+  if (warnings.length === 0) return null;
+  return (
+    <ul className="pi-warnings" aria-label="Warnings">
+      {planWarningLines(warnings, index, settings, systems).map(({ sentence, names }) => {
+        const more = names.length - NAMES_SHOWN;
+        if (names.length === 0) return <li key={sentence}>{sentence}</li>;
+        if (more <= 0) return <li key={sentence}>{`${sentence}: ${names.join(", ")}.`}</li>;
+        return (
+          <li key={sentence}>
+            {`${sentence}: ${names.slice(0, NAMES_SHOWN).join(", ")} `}
+            <details><summary>and {more} more</summary><span className="pi-warning-names">{names.join(", ")}</span></details>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -70,15 +100,8 @@ export function PlanSection({ plan, settings, index, systems, selectedKey, opene
       </div>
       {plan === null ? <p className="yo-empty">Select at least one character to plan for.</p> : (
         <>
-          <Totals plan={plan} own={settings.inputs === "own"} />
-          {plan.warnings.length === 0 ? null : (
-            <ul className="pi-warnings" aria-label="Warnings">
-              {plan.warnings.map((w) => {
-                const sentence = planWarningText(w, index, settings);
-                return <li key={sentence}>{sentence}</li>;
-              })}
-            </ul>
-          )}
+          <Totals plan={plan} />
+          <Warnings warnings={plan.warnings} index={index} settings={settings} systems={systems} />
           {plan.characters.map(({ character, slots, empty }) => (
             <div key={character.id} className="pi-plan-character">
               <div className="yo-card-head">
