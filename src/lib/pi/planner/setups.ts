@@ -225,6 +225,11 @@ export function evaluateSetup(
   };
 }
 
+/** The assumed extraction rate per head per hour at the reset's program length. */
+export function extractionRate(settings: Pick<PlannerSettings, "lowsecRate" | "resetDays">): number {
+  return settings.lowsecRate * programFactor(settings.resetDays);
+}
+
 /** The economics of a kind of setup from the settings, the seller's skills and the planet's owner. */
 export function economicsFor(
   kind: SetupKind,
@@ -242,7 +247,7 @@ export function economicsFor(
     customsRate: extracting
       ? settings.lowsecTax
       : highsecRate(owner.customsCodeExpertise, settings.highsecOwnerTax),
-    rate: settings.lowsecRate * programFactor(settings.resetDays),
+    rate: extractionRate(settings),
     assumed: extracting ? ["rate", "lowsecTax"] : ["highsecTax"],
   };
 }

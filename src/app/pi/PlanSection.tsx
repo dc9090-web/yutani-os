@@ -7,7 +7,8 @@ import type { Plan, PlanSlot, PlanWarning } from "../../lib/pi/planner/plan.js";
 import { HIGHTECH_PLANET_NAMES } from "../../lib/pi/planner/rules.js";
 import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { slotsWithKeys } from "../../lib/pi/planner/view.js";
-import type { PiSystem } from "../../lib/pi/types.js";
+import type { PiMarketData, PiSystem } from "../../lib/pi/types.js";
+import { TemplateCell } from "./CopyTemplate.js";
 import { ASSUMED_NOTE, Mark, ProductCell, RankingRow, RateMark } from "./Ranking.js";
 import { haulText, KIND_LABEL, nameOf, planetLabel, planWarningLines, slotHaul } from "./words.js";
 
@@ -86,12 +87,13 @@ function coloniesText({ perDay, someUnpriced }: ColoniesTotal): string {
 }
 
 /** "The plan": what each of the selected characters' planets should run, and what that comes to. */
-export function PlanSection({ plan, coloniesPerDay, settings, index, systems, selectedKey, opener, onSelect }: {
+export function PlanSection({ plan, coloniesPerDay, settings, market, index, systems, selectedKey, opener, onSelect }: {
   /** Null when nobody is selected. */
   plan: Plan | null;
   /** What the colonies make now; null when there are none. */
   coloniesPerDay: ColoniesTotal | null;
   settings: PlannerSettings;
+  market: PiMarketData;
   index: ProductIndex;
   /** Those in use. */
   systems: PiSystem[];
@@ -127,6 +129,7 @@ export function PlanSection({ plan, coloniesPerDay, settings, index, systems, se
                     <th scope="col" role="columnheader">Where</th>
                     <th scope="col" role="columnheader" className="pi-num">Profit per day</th>
                     <th scope="col" role="columnheader" className="pi-num">Hauling per reset</th>
+                    <th scope="col" role="columnheader" className="pi-template">Template</th>
                   </tr>
                 </thead>
                 <tbody role="rowgroup">
@@ -145,11 +148,12 @@ export function PlanSection({ plan, coloniesPerDay, settings, index, systems, se
                         </td>
                         <td role="cell" className="pi-num pi-main" data-label="Profit">{piMoney(slot.profit)}<Mark on={isAssumed(slot)} /></td>
                         <td role="cell" className="pi-num pi-haul">{haulText(slotHaul(slot))}<RateMark assumptions={assumptions} /></td>
+                        <TemplateCell result={slot.result} ccLevel={character.ccLevel} market={market} index={index} settings={settings} />
                       </RankingRow>
                     );
                   })}
                   {Array.from({ length: empty }, (_, i) => (
-                    <tr key={`empty:${i}`} role="row" className="pi-row is-empty"><td role="cell" colSpan={5}>Empty</td></tr>
+                    <tr key={`empty:${i}`} role="row" className="pi-row is-empty"><td role="cell" colSpan={6}>Empty</td></tr>
                   ))}
                 </tbody>
               </table>

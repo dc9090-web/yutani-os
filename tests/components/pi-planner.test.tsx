@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { PiPlanner } from "../../src/app/pi/PiPlanner.js";
 import { SetupPanel } from "../../src/app/pi/SetupPanel.js";
-import { indexProducts } from "../../src/lib/pi/planner/fit.js";
+import { buildingCount, indexProducts } from "../../src/lib/pi/planner/fit.js";
 import { DEFAULT_SETTINGS } from "../../src/lib/pi/planner/settings.js";
 import { buildTables } from "../../src/lib/pi/planner/view.js";
 import type { PiObservations, PiPrice, PlannerCharacter } from "../../src/lib/pi/types.js";
+import { BARREN_TYPE, copyButton, GAS, lastTemplate, stubClipboard, templateMarket, TEMPERATE } from "./pi/support.js";
 import { marketData, PA, PB, PC, PRODUCTS, SP2, withPrices, XAB, XAC } from "../pi/planner/fixtures.js";
 
 const characters: PlannerCharacter[] = [
@@ -110,7 +111,7 @@ describe("PiPlanner", () => {
     expect(text().some((t) => t.includes("Factory"))).toBe(false);
     fireEvent.click(within(setups()).getByRole("button", { name: "Setup cost" }));
     expect(text()).toHaveLength(15);
-    expect(text()[0]).toMatch(/^Factory.*13\.29M$/);
+    expect(text()[0]).toMatch(/^Factory.*13\.29MCopy$/);
   });
 
   it("shows the stock a factory needs and the margin, and sorts by them", () => {
@@ -458,6 +459,72 @@ describe("PiPlanner", () => {
     show();
     expect(screen.getByRole("radio", { name: "Orders" })).toBeChecked();
     expect(profitOf(bodyRows(setups())[0]!)).toBe("8.11M");
+  });
+
+  describe("the Copy template buttons", () => {
+    const press = (row: HTMLElement) => act(async () => { fireEvent.click(copyButton(row)); });
+    const choose = (typeId: number) => fireEvent.change(screen.getByRole("combobox", { name: "Factory planets" }), { target: { value: String(typeId) } });
+
+    it("copies the very setup of each row, and leaves its panel closed", async () => {
+      const writeText = stubClipboard();
+      show(templateMarket);
+      expect(within(setups()).getAllByRole("columnheader").at(-1)).toHaveTextContent("Template");
+      const { setups: results } = buildTables(templateMarket, [characters[0]!, characters[1]!], characters[0]!, DEFAULT_SETTINGS);
+      const rows = bodyRows(setups());
+      expect(rows).toHaveLength(results.length);
+      for (const [i, row] of rows.entries()) {
+        const { spec, fit } = results[i]!;
+        await press(row);
+        expect(copyButton(row)).toHaveTextContent(/^Copied$/);
+        const t = lastTemplate(writeText);
+        expect(t.Cmt).toContain(` ${templateMarket.products.find((p) => p.typeId === spec.productId)!.name} · `);
+        expect(copyButton(row)).toHaveAccessibleName(`Copy template: ${t.Cmt}`);
+        expect(t.CmdCtrLv).toBe(5);
+        expect(t.Pln).toBe(spec.planetTypeId ?? BARREN_TYPE);
+        expect(t.P).toHaveLength(buildingCount(fit.buildings));
+      }
+      expect(writeText).toHaveBeenCalledTimes(rows.length);
+      expect(panel()).toBeNull();
+    });
+
+    it("writes factories for the chosen planet type, and remembers it", async () => {
+      const writeText = stubClipboard();
+      show(templateMarket);
+      expect(screen.getByRole("combobox", { name: "Factory planets" })).toHaveValue(String(BARREN_TYPE));
+      choose(GAS);
+      expect(stored().factoryPlanetTypeId).toBe(GAS);
+      await press(bodyRows(setups())[0]!);
+      expect(lastTemplate(writeText)).toMatchObject({ Cmt: "Yutani · Factory Refined AB · Gas · L5", Pln: GAS });
+    });
+
+    it("writes an advanced factory for Barren when the chosen type has no high-tech plant", async () => {
+      const writeText = stubClipboard();
+      const products = templateMarket.products.map((p) => (p.typeId === SP2 ? { ...p, tier: 4 as const, recipe: { ...p.recipe!, inputs: [{ typeId: XAB, quantity: 6 }] } } : p));
+      show({ ...templateMarket, products });
+      const row = () => bodyRows(setups()).find((r) => r.textContent!.includes("Specialized"))!;
+      choose(GAS);
+      await press(row());
+      expect(lastTemplate(writeText).Pln).toBe(BARREN_TYPE);
+      choose(TEMPERATE);
+      await press(row());
+      expect(lastTemplate(writeText).Pln).toBe(TEMPERATE);
+    });
+
+    it("says so when the planet type's buildings are unknown", async () => {
+      const writeText = stubClipboard();
+      show();
+      const row = bodyRows(setups())[0]!;
+      await press(row);
+      expect(copyButton(row)).toHaveTextContent(/^Copy failed$/);
+      expect(writeText).not.toHaveBeenCalled();
+    });
+
+    it("tells how to load one", () => {
+      show(templateMarket);
+      expect(within(setups().parentElement!).getByText(
+        "Copy a template, then in EVE open the planet, Build, Open template, Import & Export, Load from clipboard. Place the command center first; place extractor heads and start programs yourself. Templates are a preview feature: turn them on in EVE under Settings, Feature Previews. These templates have not been loaded in the game yet.",
+      )).toBeInTheDocument();
+    });
   });
 
   it("shows only the loading card while the game data is missing", () => {

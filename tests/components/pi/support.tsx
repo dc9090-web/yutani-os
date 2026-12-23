@@ -26,6 +26,33 @@ export const marketWith = (over: Record<number, Partial<PiPrice>> = {}): PiMarke
   Object.fromEntries(Object.entries(PRICES).map(([id, price]) => [id, { buyVolume: 1e12, sellVolume: 1e12, ...price, ...over[Number(id)] }]))));
 export const market = marketWith();
 
+export const BARREN_TYPE = 2016;
+export const TEMPERATE = 11;
+export const GAS = 13;
+/** `market` with the buildings of its planet types, and three of the game's own to put factories on. */
+export const templateMarket: PiMarketData = {
+  ...market,
+  planetTypes: [
+    { typeId: TEMPERATE, name: "Temperate" }, { typeId: GAS, name: "Gas" }, { typeId: BARREN_TYPE, name: "Barren" },
+    { typeId: PLANET_AB, name: "Lava" }, { typeId: PLANET_C, name: "Ice" },
+  ],
+  buildings: Object.fromEntries([TEMPERATE, GAS, BARREN_TYPE, PLANET_AB, PLANET_C].map((planet) => {
+    const [ecu, basic, advanced, storage, launchpad] = [1, 2, 3, 4, 5].map((n) => planet * 10 + n) as [number, number, number, number, number];
+    return [planet, { ecu, basic, advanced, storage, launchpad, hightech: planet === TEMPERATE || planet === BARREN_TYPE ? planet * 10 + 6 : null }];
+  })),
+};
+
+/** A clipboard that takes everything; the environment has none of its own. */
+export function stubClipboard() {
+  const writeText = vi.fn(async (_text: string) => {});
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  return writeText;
+}
+/** The template written last. */
+export const lastTemplate = (writeText: ReturnType<typeof stubClipboard>) =>
+  JSON.parse(writeText.mock.lastCall![0]) as { Cmt: string; CmdCtrLv: number; Pln: number; P: { T: number; H: number }[] };
+export const copyButton = (row: HTMLElement) => within(row).getByRole("button", { name: /^Copy template: / });
+
 const near = (id: number, name: string, types: number[], over: Partial<PiSystem>): PiSystem => ({ ...lowsecSystem(id, types), name, ...over });
 /** By score: Rich (three Barren), Middle (two), Poor (one), Dry (no profit at all). Remote is out of the default range. */
 export const systems: PiSystem[] = [

@@ -1,5 +1,6 @@
 // The planner's settings and their validation. Pure and client-safe.
 import { MAX_SEARCH_JUMPS } from "./map.js";
+import { BARREN } from "./rules.js";
 
 export interface PlannerSettings {
   /** 1..14. */
@@ -23,6 +24,8 @@ export interface PlannerSettings {
   characterIds: number[] | null;
   /** Chosen systems in order; empty = the top-scored one. At most 10. */
   systemIds: number[];
+  /** The planet type factory templates are written for. Default 2016 (Barren). */
+  factoryPlanetTypeId: number;
 }
 
 export const MAX_SYSTEMS = 10;
@@ -39,6 +42,7 @@ export const DEFAULT_SETTINGS: PlannerSettings = {
   shareCap: 0.05,
   characterIds: null,
   systemIds: [],
+  factoryPlanetTypeId: BARREN,
 };
 
 function numberIn(value: unknown, min: number, max: number, fallback: number): number {
@@ -71,5 +75,6 @@ export function parseSettings(raw: unknown): PlannerSettings {
     systemIds: Array.isArray(r.systemIds)
       ? [...new Set(r.systemIds.filter(isId))].slice(0, MAX_SYSTEMS)
       : [],
+    factoryPlanetTypeId: isId(r.factoryPlanetTypeId) ? r.factoryPlanetTypeId : d.factoryPlanetTypeId,
   };
 }

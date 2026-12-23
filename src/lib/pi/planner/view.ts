@@ -3,13 +3,13 @@ import { grouped } from "../../view/format.js";
 import { piPercent } from "../format.js";
 import type { PiMarketData, PiPrice, PlannerCharacter } from "../types.js";
 import { rankChains, type ChainResult } from "./chains.js";
-import { brokerFee, highsecRate, programFactor, salesTax } from "./fees.js";
+import { brokerFee, highsecRate, salesTax } from "./fees.js";
 import { indexProducts } from "./fit.js";
 import type { ObservationIndex } from "./observations.js";
 import { buildPlan, type Plan, type PlanSlot } from "./plan.js";
 import { RATE_REFERENCE_DAYS } from "./rules.js";
 import { MAX_SYSTEMS, type PlannerSettings } from "./settings.js";
-import { economicsFor, evaluateSetup, listSetups, type Assumption, type SetupResult } from "./setups.js";
+import { economicsFor, evaluateSetup, extractionRate, listSetups, type Assumption, type SetupResult } from "./setups.js";
 import type { PlannerContext, SystemScore } from "./systems.js";
 
 /** Command Center Upgrades from which a character is selected until the user chooses. */
@@ -131,7 +131,7 @@ export function assumptionText(assumptions: Assumption[], settings: PlannerSetti
     lowsecTax: () => `${piPercent(lowsecTax)} low-sec customs tax`,
     rate: () => {
       const scaled = resetDays === RATE_REFERENCE_DAYS ? "" : `, scaled from ${grouped(lowsecRate)} at ${RATE_REFERENCE_DAYS} days`;
-      return `${grouped(Math.round(lowsecRate * programFactor(resetDays)))} per head per hour (${resetDays}-day program${scaled})`;
+      return `${grouped(Math.round(extractionRate(settings)))} per head per hour (${resetDays}-day program${scaled})`;
     },
     highsecTax: () => {
       const npc = highsecRate(owner.customsCodeExpertise, 0);

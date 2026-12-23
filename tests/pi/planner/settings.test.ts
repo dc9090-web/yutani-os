@@ -21,6 +21,7 @@ describe("parseSettings", () => {
         sellerId: "a",
         inputs: 3,
         characterIds: [1, "b"],
+        factoryPlanetTypeId: "Barren",
       }),
     ).toEqual(DEFAULT_SETTINGS);
   });
@@ -43,6 +44,7 @@ describe("parseSettings", () => {
       shareCap: 0.001,
       characterIds: [7],
       systemIds: [30_002_813, 30_002_809],
+      factoryPlanetTypeId: 13,
     };
     expect(parseSettings(stored)).toEqual(stored);
   });
@@ -60,6 +62,13 @@ describe("parseSettings", () => {
     expect(systems([12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
     expect(systems("9")).toEqual([]);
     expect(systems({ 0: 9 })).toEqual([]);
+  });
+
+  it("writes factory templates for Barren planets unless another type is chosen", () => {
+    const type = (factoryPlanetTypeId: unknown) => parseSettings({ factoryPlanetTypeId }).factoryPlanetTypeId;
+    expect(DEFAULT_SETTINGS.factoryPlanetTypeId).toBe(2016);
+    expect(type(11)).toBe(11);
+    for (const bad of [0, -1, 2.5, "11", null, undefined]) expect(type(bad)).toBe(2016);
   });
 
   it("rejects numbers that are not finite", () => {

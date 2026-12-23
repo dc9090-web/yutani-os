@@ -6,7 +6,7 @@ import { brokerFee, highsecRate, salesTax } from "../../lib/pi/planner/fees.js";
 import { LINK_RESERVE, RATE_REFERENCE_DAYS, TAX_BASE } from "../../lib/pi/planner/rules.js";
 import { parseSettings, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { ownerOf, sellerOf } from "../../lib/pi/planner/view.js";
-import type { PlannerCharacter } from "../../lib/pi/types.js";
+import type { PiPlanetType, PlannerCharacter } from "../../lib/pi/types.js";
 import { grouped } from "../../lib/view/format.js";
 
 interface Option<T> { id: T; label: string }
@@ -148,14 +148,16 @@ function Notes() {
 }
 
 /** The planner's settings and, under them, what they come to. */
-export function PlannerSettingsBar({ settings, characters, selected, onChange, onReset }: {
+export function PlannerSettingsBar({ settings, characters, planetTypes, selected, onChange, onReset }: {
   settings: PlannerSettings;
   characters: PlannerCharacter[];
+  planetTypes: PiPlanetType[];
   selected: PlannerCharacter[];
   onChange: (next: PlannerSettings) => void;
   onReset: () => void;
 }) {
   const sellerId = useId();
+  const factoryPlanetsId = useId();
   /** Counts resets: new fields drop whatever was half typed in the old ones. */
   const [resets, setResets] = useState(0);
   const cheapest = sellerOf(selected, { ...settings, sellerId: null });
@@ -182,6 +184,15 @@ export function PlannerSettingsBar({ settings, characters, selected, onChange, o
             </select>
           </div>
           <ChoiceField label="Factory inputs" name="pi-inputs" options={INPUTS} value={settings.inputs} onChange={(inputs) => onChange({ ...settings, inputs })} />
+          <div className="pi-field">
+            <label htmlFor={factoryPlanetsId} className="yo-label">Factory planets</label>
+            <select
+              id={factoryPlanetsId} className="yo-input" value={settings.factoryPlanetTypeId}
+              onChange={(e) => onChange({ ...settings, factoryPlanetTypeId: Number(e.target.value) })}
+            >
+              {planetTypes.map((p) => <option key={p.typeId} value={p.typeId}>{p.name}</option>)}
+            </select>
+          </div>
         </div>
         <div className="pi-fields">
           <NumberField {...field} name="lowsecRate" label="Low-sec extraction rate" unit={`per head per hour at a ${RATE_REFERENCE_DAYS}-day program`} assumed />

@@ -94,7 +94,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded, c
 
   return (
     <>
-      <PlannerSettingsBar settings={settings} characters={characters} selected={selected} onChange={change} onReset={reset} />
+      <PlannerSettingsBar settings={settings} characters={characters} planetTypes={planetTypes} selected={selected} onChange={change} onReset={reset} />
       {owner === null ? (
         <p className="yo-empty">
           {settings.characterIds === null
@@ -104,7 +104,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded, c
       ) : (
         <>
           <SetupsTable
-            setups={setups} skippedForPrice={skippedForPrice} index={index} planetTypes={planetTypes}
+            setups={setups} skippedForPrice={skippedForPrice} index={index} market={market} settings={settings} ccLevel={owner.ccLevel}
             selectedId={setupId} opener={opener} onSelect={(id) => select(id === setupId ? null : { setup: id })}
           />
           <ChainsTable
@@ -125,7 +125,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded, c
         </>
       )}
       <PlanSection
-        plan={plan} coloniesPerDay={coloniesPerDay} settings={settings} index={index} systems={chosen.map((s) => s.system)}
+        plan={plan} coloniesPerDay={coloniesPerDay} settings={settings} market={market} index={index} systems={chosen.map((s) => s.system)}
         selectedKey={slotKey} opener={opener} onSelect={(key) => select(key === slotKey ? null : { slot: key })}
       />
       {setup === undefined ? null : (

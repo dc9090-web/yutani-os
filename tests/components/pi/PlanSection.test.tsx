@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Warnings } from "../../../src/app/pi/PlanSection.js";
 import { planWarningLines } from "../../../src/app/pi/words.js";
 import { indexProducts } from "../../../src/lib/pi/planner/fit.js";
 import type { PlanWarning } from "../../../src/lib/pi/planner/plan.js";
 import { DEFAULT_SETTINGS } from "../../../src/lib/pi/planner/settings.js";
 import { lowsecSystem, PLANET_AB, plannerCharacter, PRODUCTS, RA, RB, SP2, XAB, XAC } from "../../pi/planner/fixtures.js";
-import { cell, KEY, marketWith, NO_OBSERVATIONS, show } from "./support.js";
+import { BARREN_TYPE, cell, copyButton, KEY, lastTemplate, marketWith, NO_OBSERVATIONS, show, stubClipboard, templateMarket } from "./support.js";
 
 const section = () => screen.getByRole("region", { name: "The plan" });
 const block = (name: string) => within(section()).getByRole("table", { name });
@@ -114,7 +114,7 @@ describe("PlanSection", () => {
   it("opens a slot's own figures, and gives the focus back on Escape", () => {
     show({ data: thin(), observations: { ...NO_OBSERVATIONS, planets: [{ planetId: 103, customsTax: 0.02, npcOffice: false }] } });
     const row = slots().find((r) => r.textContent!.includes("Rich III"))!;
-    const button = within(row).getByRole("button");
+    const button = within(row).getByRole("button", { name: "Refined AB" });
     button.focus();
     fireEvent.click(button);
     expect(panel()).toHaveAccessibleName("Extract: Refined AB (Barren)");
@@ -132,7 +132,7 @@ describe("PlanSection", () => {
     const [first, second] = slots();
     expect(first!.textContent).toBe(second!.textContent);
     fireEvent.click(second!);
-    expect(within(block("Alice")).getAllByRole("button", { pressed: true })).toEqual([within(second!).getByRole("button")]);
+    expect(within(block("Alice")).getAllByRole("button", { pressed: true })).toEqual([second!.querySelector(".pi-row-button")]);
     fireEvent.click(second!);
     expect(panel()).toBeNull();
   });
@@ -211,6 +211,41 @@ describe("PlanSection", () => {
     show();
     expect(warnings()).toContain("No low-sec system chosen: extraction has nowhere to go.");
     expect(slots()).toHaveLength(5);
+  });
+
+  it("copies each planet's own setup, at its character's command centre level", async () => {
+    const writeText = stubClipboard();
+    const data = { ...templateMarket, products: thin().products };
+    show({ data, characters: [plannerCharacter(1, "Alice", { planets: 9 }), plannerCharacter(2, "Bob", { planets: 3, ccLevel: 4 })] });
+    const planets = [["Alice", 5], ["Bob", 4]] as const;
+    const pressed = new Set<number>();
+    for (const [name, level] of planets) {
+      for (const row of slots(name).filter((r) => r.textContent !== "Empty")) {
+        await act(async () => { fireEvent.click(copyButton(row)); });
+        const t = lastTemplate(writeText);
+        expect(t.CmdCtrLv).toBe(level);
+        expect(t.Pln).toBe(row.textContent!.startsWith("Factory") ? BARREN_TYPE : PLANET_AB);
+        expect(t.Cmt).toContain(` ${row.querySelector(".pi-row-button")!.textContent} · `);
+        expect(panel()).toBeNull();
+        pressed.add(t.Pln);
+        fireEvent.click(row);
+        const heads = Number(/(\d+) heads/.exec(panel()!.textContent!)?.[1] ?? 0);
+        expect(t.P.reduce((sum, p) => sum + p.H, 0)).toBe(heads);
+        fireEvent.click(row);
+      }
+    }
+    expect(pressed).toEqual(new Set([BARREN_TYPE, PLANET_AB]));
+    expect(slots().some((r) => r.textContent === "Empty")).toBe(true);
+  });
+
+  it("has a template for every planet of a chain too", async () => {
+    const writeText = stubClipboard();
+    store({ inputs: "own" });
+    show({ ...wide, data: templateMarket });
+    const chain = slots().filter((r) => r.textContent!.includes("share of the"));
+    expect(chain.length).toBeGreaterThan(5);
+    for (const row of chain) await act(async () => { fireEvent.click(copyButton(row)); });
+    expect(writeText).toHaveBeenCalledTimes(chain.length);
   });
 
   it("asks for a character when none is ticked", () => {

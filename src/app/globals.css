@@ -646,6 +646,8 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-kind, .pi-from { color: var(--yo-text-muted); }
 .pi-ranking-foot { align-items: center; }
 .pi-foot p { margin: 0; }
+/* As wide as "Copy failed", so the columns stay put when the word changes. */
+.pi-copy { justify-content: center; width: 92px; height: 32px; padding: 0; }
 .pi-stages { margin: 0; padding: 0; list-style: none; }
 /* The Planner tab: systems, and what the owner read on their planets */
 .pi-use { width: 32px; }
@@ -677,9 +679,10 @@ a:not([class]):hover { color: var(--yo-text); }
   /* Every character's columns line up. */
   .pi-table.is-plan { table-layout: fixed; }
   .pi-table.is-plan th:nth-child(1) { width: 9%; }
-  .pi-table.is-plan th:nth-child(3) { width: 27%; }
+  .pi-table.is-plan th:nth-child(3) { width: 24%; }
   .pi-table.is-plan th:nth-child(4) { width: 14%; }
-  .pi-table.is-plan th:nth-child(5) { width: 25%; }
+  .pi-table.is-plan th:nth-child(5) { width: 23%; }
+  .pi-table.is-plan th:nth-child(6) { width: 108px; }
 }
 .pi-observations-row > td { height: auto; padding: 4px 8px 16px; border: 0; }
 .pi-observations { display: flex; flex-wrap: wrap; gap: 16px 40px; }
@@ -731,6 +734,13 @@ a:not([class]):hover { color: var(--yo-text); }
 @media (min-width: 761px) and (max-width: 859px) {
   .pi-table th, .pi-table td { padding-left: 4px; padding-right: 4px; }
   .pi-product .pi-icon { display: none; }
+  .pi-copy { width: 80px; font-size: 12px; }
+}
+/* The narrowest a full row gets. */
+@media (min-width: 761px) and (max-width: 799px) {
+  .pi-table { font-size: 12.5px; }
+  .pi-table th { letter-spacing: 0.04em; }
+  .pi-table th, .pi-table td { padding-left: 2px; padding-right: 2px; }
 }
 @media (min-width: 900px) {
   .pi-ranking:has(~ .pi-panel) .pi-row-button { scroll-margin-bottom: 380px; }
@@ -757,6 +767,8 @@ a:not([class]):hover { color: var(--yo-text); }
   .pi-table .pi-num.pi-haul { order: 6; }
   .pi-table td.pi-num:not(.pi-main)[data-label]::before { content: attr(data-label) " "; font-family: var(--yo-font-ui); color: var(--yo-text-label); }
   .pi-num:not(.pi-main) .pi-asterisk { width: auto; }
+  .pi-table .pi-template { order: 7; font-size: 12px; }
+  .pi-template::before { content: attr(data-label) " "; color: var(--yo-text-label); }
   /* The tick box goes before the system's name. */
   .pi-table .pi-use { order: 0; width: auto; }
   .is-systems .pi-row { padding-left: 8px; }

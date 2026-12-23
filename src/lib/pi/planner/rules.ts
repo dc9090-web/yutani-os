@@ -57,6 +57,9 @@ export const HIGHSEC_SKILL_CUT = 0.01;
 /** Rate at a low-sec NPC customs office. */
 export const LOWSEC_NPC_TAX = 0.17;
 
+/** The Barren planet type, which has every kind of building. */
+export const BARREN = 2016;
+
 /** The only planet types that can hold a High-Tech Production Plant. */
 export const HIGHTECH_PLANET_NAMES = ["Barren", "Temperate"] as const;
 
