@@ -34,6 +34,10 @@ export interface PlanSlot {
   chainProductId: number | null;
   /** ISK per day this slot adds to the plan. */
   profit: number;
+  /** m³ per reset this slot really hauls; set on every slot of a plan. Less than the result's own
+   *  figures for a chain's planet that runs, or ships, only part of what it could. */
+  haulInM3?: number;
+  haulOutM3?: number;
 }
 
 export type PlanWarning =
@@ -44,6 +48,9 @@ export type PlanWarning =
   | { kind: "missingPrice"; count: number }
   /** `unusedSlots`: free when the last usable planet was taken. Factories may have filled them since. */
   | { kind: "extractionFull"; unusedSlots: number }
+  /** Nothing bought: the chain with the best profit per planet needs more slots or planets than there
+   *  are. `planets`: whole planets it takes at the assumed rate. */
+  | { kind: "chainTooBig"; productId: number; planets: number }
   | { kind: "noSystem" }
   | { kind: "emptySlots"; count: number; reason: "nothingProfits" | "capReached" }
   | { kind: "sellsAndBuys"; productId: number }
@@ -265,6 +272,7 @@ function ranOutOfPlanets(draft: Draft, extraction: Candidate[]): boolean {
 }
 
 type ExtractionFull = Extract<PlanWarning, { kind: "extractionFull" }>;
+export type ChainTooBig = Extract<PlanWarning, { kind: "chainTooBig" }>;
 
 interface Assignment {
   /** Set when extraction ran out of planets. */
@@ -292,7 +300,10 @@ function assignSetups(draft: Draft, candidates: Candidate[]): Assignment {
       }
       draft.place(
         seat,
-        { characterId: seat.character.id, result, place, chainProductId: null, profit: result.profit },
+        {
+          characterId: seat.character.id, result, place, chainProductId: null, profit: result.profit,
+          haulInM3: result.haulInM3, haulOutM3: result.haulOutM3,
+        },
         trades,
       );
       extractionFull ??= checkPlanets();
@@ -330,6 +341,7 @@ function warningsFor(
   input: PlanInput,
   draft: Draft,
   { extractionFull, capped }: Assignment,
+  chainTooBig: ChainTooBig | null,
   unpriced: number,
 ): PlanWarning[] {
   const slots = draft.seats.flatMap((seat) => seat.slots);
@@ -339,6 +351,7 @@ function warningsFor(
 
   if (input.systems.length === 0) warnings.push({ kind: "noSystem" });
   if (extractionFull) warnings.push(extractionFull);
+  if (chainTooBig) warnings.push(chainTooBig);
   const empty = draft.freeSlots();
   if (empty > 0) {
     warnings.push({ kind: "emptySlots", count: empty, reason: capped ? "capReached" : "nothingProfits" });
@@ -360,8 +373,8 @@ function totalsOf(slots: PlanSlot[]): PlanTotals {
     profitPerDay,
     profitPerMonth: DAYS_PER_MONTH * profitPerDay,
     setupCost: sum((s) => s.result.fit.cost),
-    haulInM3: sum((s) => s.result.haulInM3),
-    haulOutM3: sum((s) => s.result.haulOutM3),
+    haulInM3: sum((s) => s.haulInM3 ?? s.result.haulInM3),
+    haulOutM3: sum((s) => s.haulOutM3 ?? s.result.haulOutM3),
     // A chain buys nothing.
     workingCapital: sum((s) => (s.chainProductId === null ? s.result.workingCapital : 0)),
   };
@@ -373,10 +386,16 @@ export function buildPlan(input: PlanInput): Plan {
   const extraction = extractionCandidates(input, draft.seats, planets);
   let done: Assignment;
   let unpriced: number;
+  let chainTooBig: ChainTooBig | null = null;
   if (input.settings.inputs === "own") {
     const chains = placeChains(input, draft, planets);
     const singles = assignSetups(draft, extraction);
     done = { ...singles, capped: chains.capped || singles.capped };
+    chainTooBig = chains.tooBig;
+    const empty = draft.freeSlots();
+    if (chains.shortOfPlanets && empty > 0 && !done.capped) {
+      done.extractionFull ??= { kind: "extractionFull", unusedSlots: empty };
+    }
     unpriced = chains.unpriced + countUnpriced(input, ["extract"]);
   } else {
     done = assignSetups(draft, [...factoryCandidates(input, draft.seats), ...extraction]);
@@ -385,6 +404,6 @@ export function buildPlan(input: PlanInput): Plan {
   return {
     characters: draft.seats.map((seat) => ({ ...seat, empty: draft.free(seat) })),
     totals: totalsOf(draft.seats.flatMap((seat) => seat.slots)),
-    warnings: warningsFor(input, draft, done, unpriced),
+    warnings: warningsFor(input, draft, done, chainTooBig, unpriced),
   };
 }

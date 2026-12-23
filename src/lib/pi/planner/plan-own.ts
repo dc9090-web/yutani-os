@@ -11,10 +11,14 @@
 // - Factory slots go to the characters with the highest Customs Code Expertise, extraction slots to
 //   the lowest, ties by name. Characters may differ in command center level, so a stage takes
 //   planets until their own outputs cover the need, which is the rounded-up count when they do not.
+// - An extraction stage takes free planets of any type that can make its product, best output first.
+//   The stage with the fewest such planets chooses first, and between equal planets it takes the one
+//   the chain's other stages can use least. That is a rule of thumb, not a search of every split.
 import type { PiMarketData, PiPrice, PiProduct, PiSystemPlanet } from "../types.js";
 import { evaluateChains, type ChainResult, type ChainStage } from "./chains.js";
+import { exportFee } from "./fees.js";
 import { indexProducts } from "./fit.js";
-import type { Draft, PlanInput, PlanSlot, Seat, Trade } from "./plan.js";
+import type { ChainTooBig, Draft, PlanInput, PlanSlot, Seat, Trade } from "./plan.js";
 import { economicsFor, evaluateSetup, listSetups, marketFees, sellPrice, type SetupResult } from "./setups.js";
 import { planetEconomics } from "./systems.js";
 
@@ -27,6 +31,8 @@ interface ChainPlanet {
   seat: Seat;
   result: SetupResult;
   place: PlanSlot["place"];
+  /** Fraction of the planet's own output the chain ships. */
+  load: number;
 }
 
 /** A chain on actual planets. */
@@ -36,6 +42,14 @@ interface Layout {
   trades: Trade[];
   /** ISK per day, whole chain. */
   profit: number;
+}
+
+/** A chain in whole planets at the assumed rate and tax, wherever they might come from. */
+interface Sized {
+  chain: ChainResult;
+  planets: number;
+  profitPerPlanet: number;
+  trades: Trade[];
 }
 
 /** Fraction of a need that may stay uncovered, and of surplus that counts as none: rounding only. */
@@ -55,17 +69,13 @@ function withStandInPrices(products: PiProduct[]): PiProduct[] {
   });
 }
 
-/** The market with only the planet types that still have a free planet, those with most free first:
- *  a chain takes the first of equally good types. */
+/** The market with only the planet types that still have a free planet. */
 function restrictTo(data: PiMarketData, free: PlacedPlanet[]): PiMarketData {
-  const count = new Map<number, number>();
-  for (const { planet } of free) count.set(planet.typeId, (count.get(planet.typeId) ?? 0) + 1);
+  const types = new Set(free.map(({ planet }) => planet.typeId));
   return {
     ...data,
-    products: data.products.map((p) => ({ ...p, planetTypeIds: p.planetTypeIds.filter((id) => count.has(id)) })),
-    planetTypes: data.planetTypes
-      .filter((t) => count.has(t.typeId))
-      .sort((a, b) => count.get(b.typeId)! - count.get(a.typeId)! || a.typeId - b.typeId),
+    products: data.products.map((p) => ({ ...p, planetTypeIds: p.planetTypeIds.filter((id) => types.has(id)) })),
+    planetTypes: data.planetTypes.filter((t) => types.has(t.typeId)),
   };
 }
 
@@ -100,6 +110,10 @@ export interface ChainsPlaced {
    * those planets later: the chain would also have filled slots with factories, which need none.
    */
   capped: boolean;
+  /** The best chain the market could take, when it did not fit the slots and planets at the start. */
+  tooBig: ChainTooBig | null;
+  /** Whether a profitable chain had enough slots at the end, and lacked only planets. */
+  shortOfPlanets: boolean;
 }
 
 /**
@@ -116,6 +130,8 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
   const highTax = [...draft.seats].sort((a, b) => a.character.customsCodeExpertise - b.character.customsCodeExpertise);
   // No command center of level 0 holds a launchpad, so its owner cannot stand for the others.
   const firstFree = (seats: Seat[]) => seats.find((s) => draft.free(s) > 0 && s.character.ccLevel > 0)?.character;
+  const extractionSpecs = new Set(listSetups(data).map((spec) => spec.id));
+  const canExtract = (productId: number, planet: PiSystemPlanet) => extractionSpecs.has(`x:${productId}:${planet.typeId}`);
   const priceOf = (productId: number) => sellPrice(input.index.get(productId)!, settings);
 
   /** The chains the free slots and planets could start, judged by the characters next in line. */
@@ -130,24 +146,65 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
     ).filter((chain) => chain.stages[0]!.via === "factory");
   };
 
+  const eco = economicsFor("factory", settings, seller, seller);
+  const trade = (productId: number, unitsPerDay: number): Trade => ({
+    productId, side: "sold", units: unitsPerDay * settings.resetDays,
+  });
+
+  /** Null when the chain has no price or makes no profit. */
+  const sized = (chain: ChainResult): Sized | null => {
+    if (priceOf(chain.productId) === null) return null;
+    const trades = [trade(chain.productId, chain.unitsPerDay)];
+    let { revenue, customs } = chain;
+    let planets = 0;
+    for (const { productId, via, planets: needed, unitsPerDay } of chain.stages) {
+      const whole = Math.ceil(needed * (1 - EPSILON));
+      planets += whole;
+      const price = priceOf(productId);
+      const surplus = (whole / needed - 1) * unitsPerDay;
+      if (via === "factory" || price === null || surplus <= unitsPerDay * EPSILON) continue;
+      revenue += surplus * price;
+      customs += surplus * exportFee(index.get(productId)!.tier, settings.lowsecTax);
+      trades.push(trade(productId, surplus));
+    }
+    const profit = revenue - customs - marketFees(eco, revenue, 0);
+    return profit > 0 ? { chain, planets, profitPerPlanet: profit / planets, trades } : null;
+  };
+
   /** The chain on actual slots and planets, or null when there are too few. */
   const layOut = (chain: ChainResult, free: PlacedPlanet[]): Layout | null => {
     const chosen: ChainPlanet[] = [];
     const hasRoom = (seat: Seat) => draft.free(seat) > chosen.filter((c) => c.seat === seat).length;
     const inUse = new Set<number>();
 
-    const nextPlanet = ({ productId, via, planetTypeId }: ChainStage): ChainPlanet | null => {
+    const extraction = chain.stages.filter((stage) => stage.via === "extract");
+    const uses = new Map(
+      free.map(({ planet }) => [planet.id, extraction.filter((s) => canExtract(s.productId, planet)).length]),
+    );
+    const sources = (stage: ChainStage) => free.filter(({ planet }) => canExtract(stage.productId, planet)).length;
+    const stages = [
+      ...chain.stages.filter((stage) => stage.via === "factory"),
+      ...extraction.sort((a, b) => sources(a) - sources(b)),
+    ];
+
+    const nextPlanet = ({ productId, via }: ChainStage): Omit<ChainPlanet, "load"> | null => {
       for (const seat of via === "factory" ? lowTax : highTax) {
         if (!hasRoom(seat)) continue;
-        let best: ChainPlanet | null = null;
+        let best: Omit<ChainPlanet, "load"> | null = null;
+        let bestUses = 0;
         if (via === "factory") {
           const result = resultOf(productId, seat.character, null);
           if (result) best = { seat, result, place: null };
         } else {
           for (const { planet, place } of free) {
-            if (planet.typeId !== planetTypeId || inUse.has(planet.id)) continue;
+            if (inUse.has(planet.id)) continue;
             const result = resultOf(productId, seat.character, planet);
-            if (result && (!best || result.outputPerDay > best.result.outputPerDay)) best = { seat, result, place };
+            if (!result) continue;
+            const more = best ? result.outputPerDay - best.result.outputPerDay : 1;
+            const planetUses = uses.get(planet.id)!;
+            if (more < 0 || (more === 0 && planetUses >= bestUses)) continue;
+            best = { seat, result, place };
+            bestUses = planetUses;
           }
         }
         if (best) return best;
@@ -160,10 +217,10 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
     let customs = 0;
     const sell = (productId: number, units: number, price: number) => {
       revenue += units * price;
-      trades.push({ productId, side: "sold", units: units * settings.resetDays });
+      trades.push(trade(productId, units));
     };
 
-    for (const stage of chain.stages) {
+    for (const stage of stages) {
       const { productId, via, unitsPerDay } = stage;
       const price = priceOf(productId);
       const inFull = via === "extract" && price !== null;
@@ -171,10 +228,10 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
       while (left > unitsPerDay * EPSILON) {
         const next = nextPlanet(stage);
         if (!next) return null;
-        chosen.push(next);
         if (next.place) inUse.add(next.place.planetId);
         const { outputPerDay, importTax, exportTax } = next.result;
         const shipped = inFull ? outputPerDay : Math.min(left, outputPerDay);
+        chosen.push({ ...next, load: shipped / outputPerDay });
         customs += (shipped * (importTax + exportTax)) / outputPerDay;
         left -= shipped;
       }
@@ -183,7 +240,6 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
     }
     sell(chain.productId, chain.unitsPerDay, priceOf(chain.productId)!);
 
-    const eco = economicsFor("factory", settings, seller, seller);
     const profit = revenue - customs - marketFees(eco, revenue, 0);
     return { productId: chain.productId, planets: chosen, trades, profit };
   };
@@ -202,9 +258,10 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
         draft.refuse(against);
         continue;
       }
-      layout.planets.forEach(({ seat, result, place }, i) => {
+      layout.planets.forEach(({ seat, result, place, load }, i) => {
         const slot: PlanSlot = {
           characterId: seat.character.id, result, place, chainProductId: productId, profit: perPlanet(layout),
+          haulInM3: result.haulInM3 * load, haulOutM3: result.haulOutM3 * load,
         };
         // The trades belong to the chain, not to one of its planets.
         draft.place(seat, slot, i === 0 ? trades : []);
@@ -218,11 +275,27 @@ export function placeChains(input: PlanInput, draft: Draft, planets: PlacedPlane
   let free = freePlanets();
   let chains = chainsLeft(free);
   const unpriced = chains.filter((chain) => priceOf(chain.productId) === null).length;
+  // What the market could take, best first.
+  const wanted = chains
+    .flatMap((chain) => sized(chain) ?? [])
+    .filter(({ trades }) => draft.refusals(trades).length === 0)
+    .sort((a, b) => b.profitPerPlanet - a.profitPerPlanet || a.chain.productId - b.chain.productId);
+  const top = wanted[0];
+  const tooBig: ChainTooBig | null =
+    top && layOut(top.chain, free) === null
+      ? { kind: "chainTooBig", productId: top.chain.productId, planets: top.planets }
+      : null;
+
   let outcome = placeBest(chains, free);
   while (outcome === "placed") {
     free = freePlanets();
     chains = chainsLeft(free);
     outcome = placeBest(chains, free);
   }
-  return { unpriced, capped: outcome === "capped" };
+  // Judged on the first round's chains: later ones leave out products whose planet types are used up.
+  const shortOfPlanets = wanted.some(
+    ({ chain, planets: needed, trades }) =>
+      needed <= draft.freeSlots() && draft.refusals(trades).length === 0 && layOut(chain, free) === null,
+  );
+  return { unpriced, capped: outcome === "capped", tooBig, shortOfPlanets };
 }

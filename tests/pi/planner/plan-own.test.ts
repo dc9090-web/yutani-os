@@ -4,7 +4,7 @@ import { buildPlan, type Plan, type PlanInput, type PlanSlot, type PlanWarning }
 import { DEFAULT_SETTINGS, type PlannerSettings } from "../../../src/lib/pi/planner/settings.js";
 import type { PiMarketData, PiPrice, PiSystem, PlannerCharacter } from "../../../src/lib/pi/types.js";
 import {
-  fullSizeMarket, lowsecSystem, marketData, PA, PB, PC, PLANET_AB, PLANET_C, plannerCharacter, PRODUCTS, RA,
+  fullSizeMarket, lowsecSystem, marketData, PA, PB, PC, PLANET_AB, PLANET_C, plannerCharacter, PRODUCTS, RA, RB,
   SP2, withPrices, XAB, XAC,
 } from "./fixtures.js";
 
@@ -257,5 +257,108 @@ describe("the plan at full size", () => {
     const took = performance.now() - start;
     expect(slotsOf(plan)).toHaveLength(21);
     expect(took).toBeLessThan(500);
+  });
+});
+
+describe("a chain's extraction planets", () => {
+  const PLANET_B = 103;
+  /** The market with another planet type, which yields one raw of the refined AB chain. */
+  const withType = (rawId: number): PiMarketData => {
+    const data = marketData(withPrices(PRODUCTS, PRICES));
+    return {
+      ...data,
+      planetTypes: [...data.planetTypes, { typeId: PLANET_B, name: "Lava" }],
+      products: data.products.map((p) => (p.typeId === rawId ? { ...p, planetTypeIds: [...p.planetTypeIds, PLANET_B] } : p)),
+    };
+  };
+  const planFor = (data: PiMarketData, types: number[]) => buildPlan(input({}, { data, systems: [lowsecSystem(1, types)] }));
+  const three = Array(3).fill(PLANET_AB);
+
+  it("may be of any type that yields what a stage needs", () => {
+    const data = withType(RB);
+    const plan = planFor(data, [...three, PLANET_B]);
+    expect(made(chainSlots(plan))).toEqual([XAB, PA, PA, PB, PB]);
+    expect(new Set(slotsOf(plan).map((s) => s.place?.planetId ?? null))).toEqual(new Set([null, 101, 102, 103, 104]));
+    const without = planFor(data, three);
+    expect(chainSlots(without)).toEqual([]);
+    expect(plan.totals.profitPerDay).toBeGreaterThan(without.totals.profitPerDay);
+  });
+
+  it("leave the versatile planets to the stage that needs them", () => {
+    // Only the AB planets yield B, so the planet that yields A alone must go to processed A.
+    for (const types of [[...three, PLANET_B], [PLANET_B, ...three]]) {
+      expect(made(chainSlots(planFor(withType(RA), types))).sort()).toEqual([PA, PA, PB, PB, XAB]);
+    }
+  });
+});
+
+describe("a chain that is too big", () => {
+  it("is named with the planets it needs, when it is the best", () => {
+    // At 9,000: one specialized factory, 2 + 2 refined, 84,480 A (8 planets), 42,240 B and C (4 each).
+    const prices: Prices = { ...PRICES, [SP2]: at(200_000) };
+    const plan = buildPlan(input(prices, { systems: twoTypes }));
+    expect(warning(plan, "chainTooBig")).toEqual([{ kind: "chainTooBig", productId: SP2, planets: 21 }]);
+    // The next best still gets its place.
+    expect(chainSlots(plan, XAC)).toHaveLength(5);
+  });
+
+  it("is not named when it fits, loses money, or is more than the market takes", () => {
+    const tooBig = (sp2: Partial<PiPrice>, over: Over) =>
+      warning(buildPlan(input({ ...PRICES, [SP2]: sp2 }, over)), "chainTooBig");
+    const room: Over = {
+      systems: [lowsecSystem(1, [...Array(12).fill(PLANET_AB), ...Array(4).fill(PLANET_C)])],
+      characters: [plannerCharacter(1, "Alice", { planets: 21 })],
+    };
+    expect(tooBig(at(200_000), room)).toEqual([]);
+    expect(tooBig(at(1), { systems: twoTypes })).toEqual([]);
+    expect(tooBig(at(200_000, { buyVolume: 1 }), { systems: twoTypes })).toEqual([]);
+  });
+});
+
+describe("when chains lack planets and single extraction does not pay", () => {
+  // Processed goods and refined AB sell for less than their export tax.
+  const prices: Prices = { ...PRICES, [PA]: at(10), [PB]: at(10), [PC]: at(10), [XAB]: at(10) };
+
+  it("says so when no chain fits", () => {
+    const plan = buildPlan(input(prices, { systems: [lowsecSystem(1, [PLANET_AB, PLANET_AB, PLANET_C])] }));
+    expect(slotsOf(plan)).toEqual([]);
+    expect(warning(plan, "extractionFull")).toEqual([{ kind: "extractionFull", unusedSlots: 5 }]);
+    expect(warning(plan, "chainTooBig")).toEqual([{ kind: "chainTooBig", productId: XAC, planets: 5 }]);
+  });
+
+  it("says so when the first chain used the planets up", () => {
+    const characters = [plannerCharacter(1, "Alice", { planets: 10 })];
+    const plan = buildPlan(input(prices, { systems: twoTypes, characters }));
+    expect(chainSlots(plan, XAC)).toHaveLength(5);
+    expect(warning(plan, "extractionFull")).toEqual([{ kind: "extractionFull", unusedSlots: 5 }]);
+    expect(warning(plan, "chainTooBig")).toEqual([]);
+  });
+});
+
+describe("hauling", () => {
+  it("counts what the chain ships, not what a planet could", () => {
+    // At level 4 a third refined factory is needed per input, and runs part-time.
+    const systems = [lowsecSystem(1, [...Array(20).fill(PLANET_AB), ...Array(10).fill(PLANET_C)])];
+    const characters = [
+      plannerCharacter(1, "Alice", { planets: 1 }),
+      plannerCharacter(2, "Bob", { planets: 40, customsCodeExpertise: 4, ccLevel: 4 }),
+    ];
+    const plan = buildPlan(input({ ...PRICES, [XAB]: at(1), [XAC]: at(1), [SP2]: at(200_000) }, { systems, characters }));
+    const slots = slotsOf(plan);
+    const sum = (of: (s: PlanSlot) => number) => slots.reduce((total, s) => total + of(s), 0);
+    expect(plan.totals.haulInM3).toBeCloseTo(sum((s) => s.haulInM3!), 6);
+    expect(plan.totals.haulOutM3).toBeCloseTo(sum((s) => s.haulOutM3!), 6);
+    expect(plan.totals.haulInM3).toBeLessThan(sum((s) => s.result.haulInM3));
+    expect(plan.totals.haulOutM3).toBeLessThan(sum((s) => s.result.haulOutM3));
+    // The refined AB factories together ship the 5,280 a day the specialized one takes.
+    const refined = slots.filter((s) => s.result.spec.productId === XAB);
+    expect(refined.reduce((total, s) => total + s.haulOutM3!, 0)).toBeCloseTo(5_280 * 3 * 0.75, 4);
+    expect(refined.reduce((total, s) => total + s.haulInM3!, 0)).toBeCloseTo(84_480 * 3 * 0.19, 4);
+  });
+
+  it("is the setup's own for a slot outside a chain", () => {
+    const [slot] = slotsOf(buildPlan(input(PRICES, { systems: [lowsecSystem(1, [PLANET_C])] })));
+    expect(slot!.chainProductId).toBeNull();
+    expect([slot!.haulInM3, slot!.haulOutM3]).toEqual([slot!.result.haulInM3, slot!.result.haulOutM3]);
   });
 });
