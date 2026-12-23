@@ -664,6 +664,20 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-observations-row[hidden] { display: none; }
 .pi-failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-size: 13px; }
 .pi-failed p { margin: 0; }
+/* The Planner tab: the plan */
+.pi-warnings { margin: 0; padding: 12px 16px; list-style: none; border: 1px solid var(--yo-border-control); border-radius: var(--yo-radius-control); font-size: 13px; line-height: 1.7; color: var(--yo-text-2); }
+.pi-plan-character { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
+.pi-plan-character .yo-card-title { font-size: 16px; }
+.pi-row.is-empty { cursor: default; color: var(--yo-text-label); }
+.pi-row.is-empty:hover { background: transparent; }
+@media (min-width: 761px) {
+  /* Every character's columns line up. */
+  .is-plan { table-layout: fixed; }
+  .is-plan th:nth-child(1) { width: 9%; }
+  .is-plan th:nth-child(3) { width: 27%; }
+  .is-plan th:nth-child(4) { width: 14%; }
+  .is-plan th:nth-child(5) { width: 25%; }
+}
 .pi-observations-row > td { height: auto; padding: 4px 8px 16px; border: 0; }
 .pi-observations { display: flex; flex-wrap: wrap; gap: 16px 40px; }
 .pi-office { flex: 0 0 190px; display: flex; flex-direction: column; gap: 4px; }
@@ -729,7 +743,7 @@ a:not([class]):hover { color: var(--yo-text); }
   .is-systems .pi-row { padding-left: 8px; }
   .pi-table.is-systems .pi-from { flex-basis: 100%; }
   /* Nothing to sort by, so no header is left. */
-  .is-planets thead { display: none; }
+  .is-planets thead, .is-plan thead { display: none; }
   .pi-row.is-planet { border-bottom: 0; }
   .is-planet .pi-from::before { content: "Best setup "; color: var(--yo-text-label); }
   .pi-row.is-planet > th { display: block; height: auto; padding: 0; }

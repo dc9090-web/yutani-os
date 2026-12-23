@@ -10,9 +10,9 @@ const store = (settings: object) => localStorage.setItem(KEY, JSON.stringify(set
 beforeEach(() => localStorage.clear());
 
 describe("SystemsTable", () => {
-  it("comes after the two tables of setups", () => {
+  it("comes between the tables of setups and the plan", () => {
     show();
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["What to make", "Make it all yourself", "Where"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["What to make", "Make it all yourself", "Where", "The plan"]);
   });
 
   it("lists the systems in range by score, with their figures", () => {
@@ -25,7 +25,7 @@ describe("SystemsTable", () => {
     expect(cell(row, "Low-sec jumps")).toBe("2");
     expect(row.querySelector(".pi-from")).toHaveTextContent("Barren 3 · Gas 1");
     expect(cell(row, "Score")).toMatch(/^[\d.]+M\*$/);
-    expect(screen.getByText("* rests on an assumed extraction rate or customs tax")).toBeInTheDocument();
+    expect(within(where().parentElement!).getByText("* rests on an assumed extraction rate or customs tax")).toBeInTheDocument();
   });
 
   it("shows a dash for a system where nothing makes a profit", () => {
@@ -128,7 +128,7 @@ describe("SystemsTable", () => {
   it("says the map is loading when no system was loaded at all", () => {
     show({ map: [] });
     expect(screen.getByText("The map is still loading. It arrives a few minutes after an update; reload shortly.")).toBeInTheDocument();
-    expect(screen.queryByText(/^No low-sec system/)).toBeNull();
+    expect(screen.queryByText(/^No low-sec system within/)).toBeNull();
   });
 
   it("follows the search distance", () => {

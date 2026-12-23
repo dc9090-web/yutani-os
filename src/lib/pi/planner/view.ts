@@ -6,6 +6,7 @@ import { rankChains, type ChainResult } from "./chains.js";
 import { brokerFee, highsecRate, programFactor, salesTax } from "./fees.js";
 import { indexProducts } from "./fit.js";
 import type { ObservationIndex } from "./observations.js";
+import { buildPlan, type Plan, type PlanSlot } from "./plan.js";
 import { RATE_REFERENCE_DAYS } from "./rules.js";
 import { MAX_SYSTEMS, type PlannerSettings } from "./settings.js";
 import { economicsFor, evaluateSetup, listSetups, type Assumption, type SetupResult } from "./setups.js";
@@ -101,6 +102,24 @@ export function toggleSystem(settings: PlannerSettings, id: number, inRange: Sys
   if (systemIds.includes(id)) return { ...settings, systemIds: systemIds.filter((s) => s !== id) };
   const kept = systemIds.length < MAX_SYSTEMS ? systemIds : systemIds.filter((s) => inRange.some(({ system }) => system.id === s));
   return { ...settings, systemIds: [...kept, id].slice(0, MAX_SYSTEMS) };
+}
+
+/** The plan for the selected characters' planets, with the systems in use. */
+export function planFor(context: PlannerContext, selected: PlannerCharacter[], chosen: SystemScore[]): Plan {
+  const { data, index, settings, seller, obs } = context;
+  return buildPlan({ data, index, settings, seller, obs, characters: selected, systems: chosen.map((s) => s.system) });
+}
+
+/** One character's slots, each with a key that names it for as long as the plan holds one like it:
+ *  the setup and its planet, or which of several like factories it is. */
+export function slotsWithKeys(slots: PlanSlot[]): { key: string; slot: PlanSlot }[] {
+  const alike = new Map<string, number>();
+  return slots.map((slot) => {
+    const name = `${slot.characterId}:${slot.result.spec.id}:${slot.place?.planetId ?? "any"}`;
+    const nth = (alike.get(name) ?? 0) + 1;
+    alike.set(name, nth);
+    return { key: `${name}:${nth}`, slot };
+  });
 }
 
 const ASSUMPTION_ORDER: readonly Assumption[] = ["lowsecTax", "rate", "highsecTax"];

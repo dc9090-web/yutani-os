@@ -5,12 +5,13 @@ import { indexObservations } from "../../lib/pi/planner/observations.js";
 import { DEFAULT_SETTINGS, parseSettings, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import type { Assumption } from "../../lib/pi/planner/setups.js";
 import { chosenSystems, scoreSystems } from "../../lib/pi/planner/systems.js";
-import { assumptionText, buildContext, buildTables, DEFAULT_MIN_LEVEL, selectedCharacters, sellerOf, toggleSystem } from "../../lib/pi/planner/view.js";
+import { assumptionText, buildContext, buildTables, DEFAULT_MIN_LEVEL, planFor, selectedCharacters, sellerOf, slotsWithKeys, toggleSystem } from "../../lib/pi/planner/view.js";
 import type { PiMarketData, PiObservations, PiSystem, PlannerCharacter } from "../../lib/pi/types.js";
 import { roman } from "../../lib/view/format.js";
 import { ChainsTable } from "./ChainsTable.js";
 import { isDocked, usePanel } from "./PanelShell.js";
 import { PiLoading } from "./PiLoading.js";
+import { PlanSection } from "./PlanSection.js";
 import { PlannerSettingsBar } from "./PlannerSettingsBar.js";
 import { ChainPanel, SetupPanel } from "./SetupPanel.js";
 import { SetupsTable } from "./SetupsTable.js";
@@ -18,17 +19,18 @@ import { forget, store, storedJson } from "./storage.js";
 import { SystemPlanets } from "./SystemPlanets.js";
 import { SystemsTable } from "./SystemsTable.js";
 import { useObservations } from "./use-observations.js";
+import { haulText, slotHaul } from "./words.js";
 
 const SETTINGS_KEY = "pi.planner";
 
-/** The row whose panel is open: a setup by its id, or a chain by its product. */
-type Open = { setup: string } | { chain: number };
+/** The row whose panel is open: a setup by its id, a chain by its product, or a slot of the plan by its key. */
+type Open = { setup: string } | { chain: number } | { slot: string };
 
 /**
  * The PI page's Planner tab: the settings, every way to run one planet ranked by profit, what the same
- * products earn when nothing is bought, and the low-sec systems to extract in. The settings are
- * remembered in the browser and, like the Market tab's, read after hydration, so the first client render
- * matches the server's.
+ * products earn when nothing is bought, the low-sec systems to extract in, and the plan for every planet.
+ * The settings are remembered in the browser and, like the Market tab's, read after hydration, so the
+ * first client render matches the server's.
  */
 export function PiPlanner({ market, characters, systems, observations: loaded }: {
   market: PiMarketData;
@@ -58,6 +60,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded }:
   const context = useMemo(() => buildContext(market, selected, seller, settings, obs), [market, selected, seller, settings, obs]);
   const scored = useMemo(() => (context === null ? [] : scoreSystems(systems, context)), [systems, context]);
   const chosen = useMemo(() => chosenSystems(scored, settings), [scored, settings]);
+  const plan = useMemo(() => (context === null ? null : planFor(context, selected, chosen)), [context, selected, chosen]);
 
   if (market.products.length === 0) return <PiLoading />;
 
@@ -78,10 +81,14 @@ export function PiPlanner({ market, characters, systems, observations: loaded }:
   const { setups, skippedForPrice, chains, chainsSkippedForPrice, owner } = tables;
   const setupId = open !== null && "setup" in open ? open.setup : null;
   const chainId = open !== null && "chain" in open ? open.chain : null;
+  const slotKey = open !== null && "slot" in open ? open.slot : null;
   const setup = setups.find((s) => s.spec.id === setupId);
   const chain = chains.find((c) => c.productId === chainId);
+  const planned = slotKey === null ? undefined : plan?.characters
+    .flatMap(({ character, slots }) => slotsWithKeys(slots).map((s) => ({ ...s, character })))
+    .find((s) => s.key === slotKey);
   const system = scored.find((s) => s.system.id === systemId);
-  const assumes = (assumptions: Assumption[]) => (owner === null ? "" : assumptionText(assumptions, settings, owner));
+  const assumes = (assumptions: Assumption[], whose = owner) => (whose === null ? "" : assumptionText(assumptions, settings, whose));
 
   return (
     <>
@@ -114,10 +121,22 @@ export function PiPlanner({ market, characters, systems, observations: loaded }:
           )}
         </>
       )}
+      <PlanSection
+        plan={plan} settings={settings} index={index} systems={chosen.map((s) => s.system)}
+        selectedKey={slotKey} opener={opener} onSelect={(key) => select(key === slotKey ? null : { slot: key })}
+      />
       {setup === undefined ? null : (
         <SetupPanel
           setup={setup} index={index} planetTypes={planetTypes} selling={settings.selling}
           assumes={assumes(setup.assumptions)} onClose={close}
+        />
+      )}
+      {planned === undefined ? null : (
+        <SetupPanel
+          setup={planned.slot.result} index={index} planetTypes={planetTypes} selling={settings.selling}
+          assumes={assumes(planned.slot.result.assumptions, planned.character)}
+          chain={planned.slot.chainProductId === null ? null : { productId: planned.slot.chainProductId, haul: haulText(slotHaul(planned.slot)) }}
+          onClose={close}
         />
       )}
       {chain === undefined ? null : (

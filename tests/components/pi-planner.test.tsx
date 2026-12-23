@@ -398,6 +398,34 @@ describe("PiPlanner", () => {
     expect(stored().maxJumps).toBe(8);
   });
 
+  it.each(["", "0", "0.05", "101"])("keeps the last valid market share cap while the field holds %j", (value) => {
+    show();
+    const cap = screen.getByLabelText("Market share cap");
+    expect(cap).toHaveValue(5);
+    fireEvent.change(cap, { target: { value: "0.1" } });
+    expect(stored().shareCap).toBe(0.001);
+    fireEvent.change(cap, { target: { value } });
+    expect(cap).toHaveAttribute("aria-invalid", "true");
+    expect(stored().shareCap).toBe(0.001);
+  });
+
+  it("switches where the factories get their inputs, which leaves the tables alone", () => {
+    show();
+    const before = setups().textContent;
+    const inputs = within(screen.getByRole("radiogroup", { name: "Factory inputs" }));
+    expect(inputs.getByRole("radio", { name: "Bought in Jita" })).toBeChecked();
+    fireEvent.click(inputs.getByRole("radio", { name: "Own extraction only" }));
+    expect(stored().inputs).toBe("own");
+    expect(setups().textContent).toBe(before);
+  });
+
+  it("says which side of the order book the cap counts", () => {
+    show();
+    expect(screen.getByRole("list", { name: "What every figure assumes" })).toHaveTextContent(
+      "With Instant, what it sells is measured against the units wanted and what it buys against the units for sale; with Orders, the other way round.",
+    );
+  });
+
   it("still lists setups that lose money", () => {
     show(priced({
       [PA]: { sellPercentile: 450, buyPercentile: 1 }, [PB]: { sellPercentile: 450, buyPercentile: 1 }, [PC]: { sellPercentile: 450, buyPercentile: 1 },

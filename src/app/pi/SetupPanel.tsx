@@ -55,7 +55,7 @@ function Priced({ typeId, perDay, index, price }: {
 }
 
 /** One planet's buildings, goods and money. */
-export function SetupPanel({ setup, index, planetTypes, selling, assumes, onClose }: {
+export function SetupPanel({ setup, index, planetTypes, selling, assumes, chain, onClose }: {
   setup: SetupResult;
   index: ProductIndex;
   planetTypes: PiPlanetType[];
@@ -63,6 +63,9 @@ export function SetupPanel({ setup, index, planetTypes, selling, assumes, onClos
   selling: PlannerSettings["selling"];
   /** The assumptions in words; empty for none. */
   assumes: string;
+  /** For a planet that is one stage of a chain: the chain's product, and what the planet hauls for it.
+   *  `setup` then describes it running alone in full, so of its figures only the buildings hold. */
+  chain?: { productId: number; haul: string } | null;
   onClose: () => void;
 }) {
   const { spec, fit, inputsPerDay } = setup;
@@ -79,15 +82,25 @@ export function SetupPanel({ setup, index, planetTypes, selling, assumes, onClos
       <div className="pi-facts">
         <p>{buildingWords(fit, index)} · setup <span className="yo-mono">{piMoney(fit.cost)} ISK</span></p>
         {spec.needsHightechPlanet ? <p>Needs a {HIGHTECH_PLANET_NAMES.join(" or ")} planet.</p> : null}
-        {factory ? (
+        {chain ? (
+          <p>
+            No money is shown for this planet alone: it is one stage of the {nameOf(index, chain.productId)} chain, which is sold as a
+            whole. Its row has an even share of the chain&apos;s profit.
+          </p>
+        ) : null}
+        {factory && !chain ? (
           <p>In per day: {inputsPerDay.map((i, n) => (
             <span key={i.typeId}>{n === 0 ? "" : ", "}<Priced typeId={i.typeId} perDay={i.units} index={index} price={(p) => buyPrice(p, { selling })} /></span>
           ))}</p>
         ) : null}
-        <p>Out per day: <Priced typeId={spec.productId} perDay={setup.outputPerDay} index={index} price={(p) => sellPrice(p, { selling })} /></p>
-        <Arithmetic revenue={setup.revenue} less={less} />
-        <p>Hauling per reset: <span className="yo-mono">{haulText(setup)}</span></p>
-        {factory ? <p>Working capital: <span className="yo-mono">{piMoney(setup.workingCapital)} ISK</span> for one reset&apos;s inputs</p> : null}
+        {chain ? null : (
+          <>
+            <p>Out per day: <Priced typeId={spec.productId} perDay={setup.outputPerDay} index={index} price={(p) => sellPrice(p, { selling })} /></p>
+            <Arithmetic revenue={setup.revenue} less={less} />
+          </>
+        )}
+        <p>Hauling per reset: <span className="yo-mono">{chain?.haul ?? haulText(setup)}</span></p>
+        {factory && !chain ? <p>Working capital: <span className="yo-mono">{piMoney(setup.workingCapital)} ISK</span> for one reset&apos;s inputs</p> : null}
         {assumes === "" ? null : <p className="yo-muted">{assumes}</p>}
       </div>
     </PanelShell>

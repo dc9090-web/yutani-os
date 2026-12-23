@@ -3,7 +3,7 @@ import { vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { PiPlanner } from "../../../src/app/pi/PiPlanner.js";
 import type { ObservationWrite } from "../../../src/lib/pi/planner/observations.js";
-import type { PiObservations, PiSystem } from "../../../src/lib/pi/types.js";
+import type { PiMarketData, PiObservations, PiPrice, PiSystem, PlannerCharacter } from "../../../src/lib/pi/types.js";
 import {
   lowsecSystem, marketData, PA, PB, PC, PLANET_AB, PLANET_C, plannerCharacter, PRODUCTS, SP2, withPrices, XAB, XAC,
 } from "../../pi/planner/fixtures.js";
@@ -11,15 +11,19 @@ import {
 export const KEY = "pi.planner";
 export const NO_OBSERVATIONS: PiObservations = { planets: [], resources: [] };
 
-/** Processed C sells for less than its export tax, so a Gas planet never makes a profit. */
-export const market = marketData(withPrices(PRODUCTS, {
+const PRICES: Record<number, Partial<PiPrice>> = {
   [PA]: { sellPercentile: 450, buyPercentile: 400 },
   [PB]: { sellPercentile: 450, buyPercentile: 390 },
   [PC]: { sellPercentile: 450, buyPercentile: 10 },
   [XAB]: { sellPercentile: 11_700, buyPercentile: 11_000 },
   [XAC]: { sellPercentile: 11_000, buyPercentile: 10_000 },
   [SP2]: { sellPercentile: 62_000, buyPercentile: 60_000 },
-}));
+};
+/** Processed C sells for less than its export tax, so a Gas planet never makes a profit. The order book
+ *  is endless but for what `over` says. */
+export const marketWith = (over: Record<number, Partial<PiPrice>> = {}): PiMarketData => marketData(withPrices(PRODUCTS,
+  Object.fromEntries(Object.entries(PRICES).map(([id, price]) => [id, { buyVolume: 1e12, sellVolume: 1e12, ...price, ...over[Number(id)] }]))));
+export const market = marketWith();
 
 const near = (id: number, name: string, types: number[], over: Partial<PiSystem>): PiSystem => ({ ...lowsecSystem(id, types), name, ...over });
 /** By score: Rich (three Barren), Middle (two), Poor (one), Dry (no profit at all). Remote is out of the default range. */
@@ -31,8 +35,13 @@ export const systems: PiSystem[] = [
   near(5, "Remote", Array<number>(5).fill(PLANET_AB), { jumps: 9, lowsecJumps: 5 }),
 ];
 
-export function show({ map = systems, observations = NO_OBSERVATIONS }: { map?: PiSystem[]; observations?: PiObservations } = {}) {
-  return render(<PiPlanner market={market} characters={[plannerCharacter(1, "Alice")]} systems={map} observations={observations} />);
+export function show({ map = systems, observations = NO_OBSERVATIONS, data = market, characters = [plannerCharacter(1, "Alice")] }: {
+  map?: PiSystem[];
+  observations?: PiObservations;
+  data?: PiMarketData;
+  characters?: PlannerCharacter[];
+} = {}) {
+  return render(<PiPlanner market={data} characters={characters} systems={map} observations={observations} />);
 }
 
 export const where = () => screen.getByRole("table", { name: "Where" });

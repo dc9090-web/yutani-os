@@ -9,11 +9,38 @@ import { ownerOf, sellerOf } from "../../lib/pi/planner/view.js";
 import type { PlannerCharacter } from "../../lib/pi/types.js";
 import { grouped } from "../../lib/view/format.js";
 
-const SELLING: { id: PlannerSettings["selling"]; label: string }[] = [
+interface Option<T> { id: T; label: string }
+const SELLING: Option<PlannerSettings["selling"]>[] = [
   { id: "instant", label: "Instant" }, { id: "orders", label: "Orders" },
 ];
+const INPUTS: Option<PlannerSettings["inputs"]>[] = [
+  { id: "bought", label: "Bought in Jita" }, { id: "own", label: "Own extraction only" },
+];
 
-type NumberKey = "resetDays" | "lowsecRate" | "lowsecTax" | "highsecOwnerTax" | "maxJumps";
+/** One of a few choices, as a segmented control. */
+function ChoiceField<T extends string>({ label, name, options, value, onChange }: {
+  label: string;
+  name: string;
+  options: Option<T>[];
+  value: T;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div className="pi-field">
+      <span className="yo-label" aria-hidden="true">{label}</span>
+      <div className="yo-tabs" role="radiogroup" aria-label={label}>
+        {options.map((o) => (
+          <label key={o.id} className="yo-tab pi-mode" data-active={value === o.id || undefined}>
+            <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type NumberKey = "resetDays" | "lowsecRate" | "lowsecTax" | "highsecOwnerTax" | "maxJumps" | "shareCap";
 
 /**
  * One number of the settings. What is typed is applied as soon as it is valid; until then the last valid
@@ -110,6 +137,11 @@ function Notes() {
           Extraction output is limited to what the planet&apos;s launchpad and storage hold for one reset. A factory&apos;s storage
           facilities are filled from the launchpad by hand.
         </li>
+        <li>
+          Factory inputs and the market share cap change only the plan. Per reset, the whole plan trades at most that share of a
+          product&apos;s units on the order book. With Instant, what it sells is measured against the units wanted and what it buys
+          against the units for sale; with Orders, the other way round.
+        </li>
       </ul>
     </div>
   );
@@ -138,20 +170,7 @@ export function PlannerSettingsBar({ settings, characters, selected, onChange, o
       <Fragment key={resets}>
         <div className="pi-fields">
           <NumberField {...field} name="resetDays" label="Reset every" unit="days" />
-          <div className="pi-field">
-            <span className="yo-label" aria-hidden="true">Selling</span>
-            <div className="yo-tabs" role="radiogroup" aria-label="Selling">
-              {SELLING.map((s) => (
-                <label key={s.id} className="yo-tab pi-mode" data-active={settings.selling === s.id || undefined}>
-                  <input
-                    type="radio" name="pi-selling" value={s.id} checked={settings.selling === s.id}
-                    onChange={() => onChange({ ...settings, selling: s.id })}
-                  />
-                  {s.label}
-                </label>
-              ))}
-            </div>
-          </div>
+          <ChoiceField label="Selling" name="pi-selling" options={SELLING} value={settings.selling} onChange={(selling) => onChange({ ...settings, selling })} />
           <div className="pi-field">
             <label htmlFor={sellerId} className="yo-label">Seller</label>
             <select
@@ -162,12 +181,14 @@ export function PlannerSettingsBar({ settings, characters, selected, onChange, o
               {selected.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
+          <ChoiceField label="Factory inputs" name="pi-inputs" options={INPUTS} value={settings.inputs} onChange={(inputs) => onChange({ ...settings, inputs })} />
         </div>
         <div className="pi-fields">
           <NumberField {...field} name="lowsecRate" label="Low-sec extraction rate" unit={`per head per hour at a ${RATE_REFERENCE_DAYS}-day program`} assumed />
           <NumberField {...field} name="lowsecTax" label="Low-sec customs tax" unit="%" assumed percent />
           <NumberField {...field} name="highsecOwnerTax" label="High-sec owner tax" unit="%" assumed percent />
           <NumberField {...field} name="maxJumps" label="Search within" unit="jumps of Jita" />
+          <NumberField {...field} name="shareCap" label="Market share cap" unit="% per product and reset" percent />
         </div>
       </Fragment>
       <div className="pi-field">
