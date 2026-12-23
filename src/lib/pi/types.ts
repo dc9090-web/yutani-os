@@ -78,6 +78,14 @@ export interface PiSystem {
 export interface PlanetObservation { planetId: number; /** Fraction. */ customsTax: number; npcOffice: boolean }
 
 /** One reading of the in-game extractor window. */
-export interface ResourceObservation { planetId: number; typeId: number; unitsPerHour: number; heads: number; programHours: number }
+export interface ResourceObservation {
+  planetId: number;
+  typeId: number;
+  unitsPerHour: number;
+  heads: number;
+  programHours: number;
+  /** Set when a colony measured it rather than the owner typing it. */
+  colony?: { characterName: string };
+}
 
 export interface PiObservations { planets: PlanetObservation[]; resources: ResourceObservation[] }
