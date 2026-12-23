@@ -5,7 +5,18 @@ import type { Price } from "../view/price.js";
 /** A row of ESI `GET /markets/prices`, already camelCased. */
 export interface EsiPriceRow { typeId: number; adjustedPrice: number | null; averagePrice: number | null }
 /** A row of Fuzzwork's Jita aggregates. */
-export interface JitaPriceRow { typeId: number; sellMin: number | null; buyMax: number | null }
+export interface JitaPriceRow {
+  typeId: number;
+  sellMin: number | null;
+  buyMax: number | null;
+  /** The 5% price of each side. */
+  sellPercentile: number | null;
+  buyPercentile: number | null;
+  sellVolume: number | null;
+  buyVolume: number | null;
+  sellOrders: number | null;
+  buyOrders: number | null;
+}
 
 // /markets/prices returns ~15k rows in one response; insert them in batches like the asset repo.
 const INSERT_BATCH = 2000;
@@ -40,16 +51,29 @@ export async function upsertEsiPrices(rows: EsiPriceRow[]): Promise<number> {
   return written;
 }
 
-/** The mirror image: only the two Jita columns, so the ESI reference values survive. */
+/** The mirror image: only the Jita columns, so the ESI reference values survive. */
 export async function upsertJitaPrices(rows: JitaPriceRow[]): Promise<number> {
   let written = 0;
   for (const batch of chunk(dedupeByTypeId(rows), INSERT_BATCH)) {
     const res = await getPool().query(
-      `INSERT INTO market_prices (type_id, jita_sell_min, jita_buy_max, updated_at)
-       SELECT *, now() FROM unnest($1::int[], $2::numeric[], $3::numeric[])
+      `INSERT INTO market_prices (type_id, jita_sell_min, jita_buy_max, jita_sell_percentile,
+         jita_buy_percentile, jita_sell_volume, jita_buy_volume, jita_sell_orders, jita_buy_orders,
+         jita_updated_at, updated_at)
+       SELECT *, now(), now() FROM unnest($1::int[], $2::numeric[], $3::numeric[], $4::numeric[],
+         $5::numeric[], $6::numeric[], $7::numeric[], $8::int[], $9::int[])
        ON CONFLICT (type_id) DO UPDATE SET jita_sell_min = EXCLUDED.jita_sell_min,
-         jita_buy_max = EXCLUDED.jita_buy_max, updated_at = now()`,
-      [batch.map((r) => r.typeId), batch.map((r) => r.sellMin), batch.map((r) => r.buyMax)]);
+         jita_buy_max = EXCLUDED.jita_buy_max,
+         jita_sell_percentile = EXCLUDED.jita_sell_percentile,
+         jita_buy_percentile = EXCLUDED.jita_buy_percentile,
+         jita_sell_volume = EXCLUDED.jita_sell_volume, jita_buy_volume = EXCLUDED.jita_buy_volume,
+         jita_sell_orders = EXCLUDED.jita_sell_orders, jita_buy_orders = EXCLUDED.jita_buy_orders,
+         jita_updated_at = now(), updated_at = now()`,
+      [
+        batch.map((r) => r.typeId), batch.map((r) => r.sellMin), batch.map((r) => r.buyMax),
+        batch.map((r) => r.sellPercentile), batch.map((r) => r.buyPercentile),
+        batch.map((r) => r.sellVolume), batch.map((r) => r.buyVolume),
+        batch.map((r) => r.sellOrders), batch.map((r) => r.buyOrders),
+      ]);
     written += res.rowCount ?? 0;
   }
   return written;

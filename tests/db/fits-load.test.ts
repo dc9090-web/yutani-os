@@ -7,6 +7,11 @@ import { createFit } from "../../src/lib/db/fits.js";
 import { upsertJitaPrices } from "../../src/lib/db/market-prices.js";
 import { loadFittingIndex } from "../../src/lib/fits/load.js";
 
+/** The rest of a Jita row, which these tests do not look at. */
+const NO_DEPTH = {
+  sellPercentile: null, buyPercentile: null, sellVolume: null, buyVolume: null, sellOrders: null, buyOrders: null,
+};
+
 let pool: Pool;
 const CID = 669539978;
 const NOW = new Date("2026-09-02T12:00:00Z");
@@ -29,7 +34,7 @@ beforeEach(async () => {
   await pool.query(
     `INSERT INTO character_fittings (character_id, fitting_id, name, description, ship_type_id)
      VALUES ($1, 55, 'Saved Rifter', '', 587)`, [CID]);
-  await upsertJitaPrices([{ typeId: 587, sellMin: 8_000_000, buyMax: null }]);
+  await upsertJitaPrices([{ typeId: 587, sellMin: 8_000_000, buyMax: null, ...NO_DEPTH }]);
 });
 
 describe("loadFittingIndex", () => {

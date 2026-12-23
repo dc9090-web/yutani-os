@@ -1,6 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { FUZZWORK_CHUNK, fetchAggregates, parsePrice } from "../../src/lib/market/fuzzwork.js";
 
+/** The fields a response without `percentile`, `volume` or `orderCount` leaves empty. */
+const NO_DEPTH = {
+  sellPercentile: null, buyPercentile: null, sellVolume: null, buyVolume: null, sellOrders: null, buyOrders: null,
+};
+
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 }
@@ -29,8 +34,8 @@ describe("fetchAggregates", () => {
     const rows = await fetchAggregates([34, 587], fetchImpl as unknown as typeof fetch, "EVE/0.1 ops@example.com");
 
     expect(rows).toEqual([
-      { typeId: 34, sellMin: 3.85, buyMax: 3.67 },
-      { typeId: 587, sellMin: null, buyMax: null },
+      { typeId: 34, sellMin: 3.85, buyMax: 3.67, ...NO_DEPTH },
+      { typeId: 587, sellMin: null, buyMax: null, ...NO_DEPTH },
     ]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
@@ -50,13 +55,29 @@ describe("fetchAggregates", () => {
     expect(FUZZWORK_CHUNK).toBe(500);
     expect(seen).toEqual([500, 500, 201]);
     expect(rows).toHaveLength(1201);
-    expect(rows[0]).toEqual({ typeId: 1, sellMin: 1.5, buyMax: 1 });
+    expect(rows[0]).toEqual({ typeId: 1, sellMin: 1.5, buyMax: 1, ...NO_DEPTH });
   });
 
   it("skips a type the response leaves out rather than blanking it", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ "34": { sell: { min: "3.85" }, buy: { max: "3.67" } } }));
     expect(await fetchAggregates([34, 44992], fetchImpl as unknown as typeof fetch, "ua"))
-      .toEqual([{ typeId: 34, sellMin: 3.85, buyMax: 3.67 }]);
+      .toEqual([{ typeId: 34, sellMin: 3.85, buyMax: 3.67, ...NO_DEPTH }]);
+  });
+
+  it("keeps the 5% price, volume and order count of each side", async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ "2389": {
+      buy: { max: "660.4", percentile: "660.3172127912151", volume: "13528660.0", orderCount: "35" },
+      sell: { min: "650.0", percentile: "738.5492962851899", volume: "4248454.0", orderCount: "10" } } }));
+    const rows = await fetchAggregates([2389], fetchImpl as unknown as typeof fetch, "ua");
+    expect(rows).toEqual([{ typeId: 2389, sellMin: 650, buyMax: 660.4, sellPercentile: 738.5492962851899,
+      buyPercentile: 660.3172127912151, sellVolume: 4248454, buyVolume: 13528660, sellOrders: 10, buyOrders: 35 }]);
+  });
+
+  it("maps an empty side's zeros to null for every field", async () => {
+    const zero = { weightedAverage: 0, max: 0, min: 0, stddev: 0, median: 0, volume: 0, orderCount: 0, percentile: 0 };
+    const fetchImpl = vi.fn(async () => jsonResponse({ "1": { buy: zero, sell: zero } }));
+    const rows = await fetchAggregates([1], fetchImpl as unknown as typeof fetch, "ua");
+    expect(rows[0]).toEqual({ typeId: 1, sellMin: null, buyMax: null, ...NO_DEPTH });
   });
 
   it("throws on a non-2xx response", async () => {

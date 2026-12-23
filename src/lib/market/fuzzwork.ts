@@ -14,7 +14,7 @@ export const FUZZWORK_AGGREGATES_URL = "https://market.fuzzwork.co.uk/aggregates
 /** The Forge — the region Jita is in (research §4, verified). */
 export const JITA_REGION_ID = 10000002;
 
-interface Side { min?: unknown; max?: unknown }
+interface Side { min?: unknown; max?: unknown; percentile?: unknown; volume?: unknown; orderCount?: unknown }
 interface Aggregate { buy?: Side; sell?: Side }
 
 /**
@@ -27,8 +27,14 @@ export function parsePrice(raw: unknown): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+/** An order count is a whole number, sent like the prices; none means NULL too. */
+function parseCount(raw: unknown): number | null {
+  const value = parsePrice(raw);
+  return value === null ? null : Math.round(value);
+}
+
 /**
- * Jita sell minimum and buy maximum for each requested type, in chunks of `FUZZWORK_CHUNK`.
+ * Jita prices, 5% prices, volumes and order counts for each requested type, in chunks of `FUZZWORK_CHUNK`.
  * Types missing from a response are skipped, so a short answer never blanks stored prices.
  * Throws on a non-2xx response; the `market-prices` job turns that into a `warn:` run.
  */
@@ -46,7 +52,18 @@ export async function fetchAggregates(
     for (const typeId of batch) {
       const aggregate = body[String(typeId)];
       if (aggregate === undefined) continue;
-      out.push({ typeId, sellMin: parsePrice(aggregate.sell?.min), buyMax: parsePrice(aggregate.buy?.max) });
+      const { sell, buy } = aggregate;
+      out.push({
+        typeId,
+        sellMin: parsePrice(sell?.min),
+        buyMax: parsePrice(buy?.max),
+        sellPercentile: parsePrice(sell?.percentile),
+        buyPercentile: parsePrice(buy?.percentile),
+        sellVolume: parsePrice(sell?.volume),
+        buyVolume: parsePrice(buy?.volume),
+        sellOrders: parseCount(sell?.orderCount),
+        buyOrders: parseCount(buy?.orderCount),
+      });
     }
   }
   return out;

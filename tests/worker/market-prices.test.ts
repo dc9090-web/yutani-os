@@ -7,6 +7,11 @@ import { fetchAggregates } from "../../src/lib/market/fuzzwork.js";
 import type { EsiClient } from "../../src/lib/esi/client.js";
 import type { JobOutcome } from "../../src/worker/scheduler.js";
 
+/** The rest of a Jita row, which these tests do not look at. */
+const NO_DEPTH = {
+  sellPercentile: null, buyPercentile: null, sellVolume: null, buyVolume: null, sellOrders: null, buyOrders: null,
+};
+
 const ESI_PRICES = [
   { typeId: 34, adjustedPrice: 4.2, averagePrice: 4.5 },
   { typeId: 587, adjustedPrice: 8_000_000, averagePrice: null },
@@ -16,7 +21,7 @@ function deps(over: Partial<MarketPricesDeps> = {}): MarketPricesDeps {
   return {
     fetchEsiPrices: vi.fn(async () => ESI_PRICES),
     typesOfInterest: vi.fn(async () => [34, 587]),
-    fetchAggregates: vi.fn(async () => [{ typeId: 34, sellMin: 3.85, buyMax: 3.67 }]),
+    fetchAggregates: vi.fn(async () => [{ typeId: 34, sellMin: 3.85, buyMax: 3.67, ...NO_DEPTH }]),
     upsertEsiPrices: vi.fn(async (rows) => rows.length),
     upsertJitaPrices: vi.fn(async (rows) => rows.length),
     touchMissingJitaPrices: vi.fn(async () => 0),
@@ -49,7 +54,7 @@ describe("market-prices job", () => {
     expect(d.fetchEsiPrices).toHaveBeenCalledWith(esi);
     expect(d.upsertEsiPrices).toHaveBeenCalledWith(ESI_PRICES);
     expect(d.fetchAggregates).toHaveBeenCalledWith([34, 587]);
-    expect(d.upsertJitaPrices).toHaveBeenCalledWith([{ typeId: 34, sellMin: 3.85, buyMax: 3.67 }]);
+    expect(d.upsertJitaPrices).toHaveBeenCalledWith([{ typeId: 34, sellMin: 3.85, buyMax: 3.67, ...NO_DEPTH }]);
     // 587 is a type of interest but Fuzzwork's response (mocked above) left it out entirely.
     expect(d.touchMissingJitaPrices).toHaveBeenCalledWith([587]);
   });

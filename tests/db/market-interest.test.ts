@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import type { Pool } from "pg";
-import { resetDb } from "./helpers.js";
+import { resetDb, resetSde } from "./helpers.js";
 import { closePool } from "../../src/lib/db/client.js";
 import { typesOfInterest } from "../../src/lib/market/interest.js";
 
 let pool: Pool;
-beforeAll(async () => { pool = await resetDb(); }, 60_000);
+beforeAll(async () => { pool = await resetDb(); await resetSde(pool); }, 60_000);
 afterAll(closePool);
 
 describe("typesOfInterest", () => {
@@ -53,5 +53,16 @@ describe("typesOfInterest", () => {
     expect(ids).toContain(12058);      // its module
     expect(ids).not.toContain(11567);  // 200 days ago, outside the window
     expect(ids).not.toContain(41155);
+  });
+
+  it("adds every published PI product, owned or not", async () => {
+    await pool.query(
+      `INSERT INTO sde_types (id, group_id, name, published)
+       VALUES (2389, 1042, 'Plasmoids', true), (90001, 1042, 'Unpublished product', false),
+              (90002, 25, 'Unrelated frigate', true)`);
+    const ids = await typesOfInterest();
+    expect(ids).toContain(2389);
+    expect(ids).not.toContain(90001);
+    expect(ids).not.toContain(90002);
   });
 });

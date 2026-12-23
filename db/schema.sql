@@ -248,6 +248,15 @@ CREATE TABLE IF NOT EXISTS market_prices (
   jita_buy_max    numeric,
   updated_at      timestamptz NOT NULL DEFAULT now()
 );
+-- PI market: the rest of Fuzzwork's aggregate (`percentile` is the 5% price). `jita_updated_at` is
+-- set only when Fuzzwork returns the type; `updated_at` also moves without a Jita price arriving.
+ALTER TABLE market_prices ADD COLUMN IF NOT EXISTS jita_sell_percentile numeric;
+ALTER TABLE market_prices ADD COLUMN IF NOT EXISTS jita_buy_percentile numeric;
+ALTER TABLE market_prices ADD COLUMN IF NOT EXISTS jita_sell_volume numeric;
+ALTER TABLE market_prices ADD COLUMN IF NOT EXISTS jita_buy_volume numeric;
+ALTER TABLE market_prices ADD COLUMN IF NOT EXISTS jita_sell_orders int;
+ALTER TABLE market_prices ADD COLUMN IF NOT EXISTS jita_buy_orders int;
+ALTER TABLE market_prices ADD COLUMN IF NOT EXISTS jita_updated_at timestamptz;
 
 -- ── Phase 5: the fitting designer ───────────────────────────────────────────
 -- Our own fits. They are never pushed to ESI (spec §2 ruling); export is by EFT text.

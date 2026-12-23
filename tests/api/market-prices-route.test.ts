@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
+/** The rest of a Jita row, which these tests do not look at. */
+const NO_DEPTH = {
+  sellPercentile: null, buyPercentile: null, sellVolume: null, buyVolume: null, sellOrders: null, buyOrders: null,
+};
+
 const { getPrices, stalePriceIds, upsertJitaPrices, touchMissingJitaPrices, fetchAggregates } = vi.hoisted(() => ({
   getPrices: vi.fn(), stalePriceIds: vi.fn(), upsertJitaPrices: vi.fn(), touchMissingJitaPrices: vi.fn(),
   fetchAggregates: vi.fn(),
@@ -32,7 +37,7 @@ describe("GET /api/market/prices", () => {
 
   it("tops stale ids up from Fuzzwork before answering", async () => {
     stalePriceIds.mockResolvedValue([2889]);
-    fetchAggregates.mockResolvedValue([{ typeId: 2889, sellMin: 1_500_000, buyMax: 1_400_000 }]);
+    fetchAggregates.mockResolvedValue([{ typeId: 2889, sellMin: 1_500_000, buyMax: 1_400_000, ...NO_DEPTH }]);
     const res = await GET(request("?ids=587,2889"));
     expect(res.status).toBe(200);
     expect(stalePriceIds).toHaveBeenCalledWith([587, 2889], 24);
@@ -41,7 +46,7 @@ describe("GET /api/market/prices", () => {
     expect(fetchAggregates.mock.calls[0][0]).toEqual([2889]);
     expect(typeof fetchAggregates.mock.calls[0][1]).toBe("function");
     expect(fetchAggregates.mock.calls[0][1]).not.toBe(fetch);
-    expect(upsertJitaPrices).toHaveBeenCalledWith([{ typeId: 2889, sellMin: 1500000, buyMax: 1400000 }]);
+    expect(upsertJitaPrices).toHaveBeenCalledWith([{ typeId: 2889, sellMin: 1500000, buyMax: 1400000, ...NO_DEPTH }]);
     // Every stale id came back in the response, so nothing needed the "left out entirely" touch.
     expect(touchMissingJitaPrices).not.toHaveBeenCalled();
     // getPrices runs AFTER the upsert, so the answer includes the fresh row.
@@ -50,10 +55,10 @@ describe("GET /api/market/prices", () => {
 
   it("touches an id Fuzzwork's response left out entirely, without nulling it via upsertJitaPrices", async () => {
     stalePriceIds.mockResolvedValue([2889, 99999]);
-    fetchAggregates.mockResolvedValue([{ typeId: 2889, sellMin: 1_500_000, buyMax: 1_400_000 }]);
+    fetchAggregates.mockResolvedValue([{ typeId: 2889, sellMin: 1_500_000, buyMax: 1_400_000, ...NO_DEPTH }]);
     const res = await GET(request("?ids=2889,99999"));
     expect(res.status).toBe(200);
-    expect(upsertJitaPrices).toHaveBeenCalledWith([{ typeId: 2889, sellMin: 1500000, buyMax: 1400000 }]);
+    expect(upsertJitaPrices).toHaveBeenCalledWith([{ typeId: 2889, sellMin: 1500000, buyMax: 1400000, ...NO_DEPTH }]);
     expect(touchMissingJitaPrices).toHaveBeenCalledWith([99999]);
   });
 
