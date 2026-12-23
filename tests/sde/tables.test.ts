@@ -228,16 +228,14 @@ describe("phase 6 static data", () => {
 });
 
 describe("planetary interaction mappers", () => {
-  const def = tableDef;
-
   it("maps a planet schematic and fans its types out", () => {
     const rec = { _key: 66, cycleTime: 3600, name: { en: "Coolant" }, pins: [2470],
       types: [{ _key: 2390, isInput: true, quantity: 40 }, { _key: 3645, isInput: true, quantity: 40 }, { _key: 9832, isInput: false, quantity: 5 }] };
-    expect(def("sde_planet_schematics").map(rec)).toEqual([66, "Coolant", 3600]);
-    expect(def("sde_planet_schematic_types").map(rec)).toEqual([[66, 2390, true, 40], [66, 3645, true, 40], [66, 9832, false, 5]]);
+    expect(tableDef("sde_planet_schematics").map(rec)).toEqual([66, "Coolant", 3600]);
+    expect(tableDef("sde_planet_schematic_types").map(rec)).toEqual([[66, 2390, true, 40], [66, 3645, true, 40], [66, 9832, false, 5]]);
   });
   it("maps a planet and a stargate", () => {
-    expect(def("sde_planets").map({ _key: 40000002, solarSystemID: 30000001, typeID: 11, celestialIndex: 1 })).toEqual([40000002, 30000001, 11, 1]);
-    expect(def("sde_stargates").map({ _key: 50000001, solarSystemID: 30000777, destination: { solarSystemID: 30000778, stargateID: 50000482 } })).toEqual([50000001, 30000777, 30000778]);
+    expect(tableDef("sde_planets").map({ _key: 40000002, solarSystemID: 30000001, typeID: 11, celestialIndex: 1 })).toEqual([40000002, 30000001, 11, 1]);
+    expect(tableDef("sde_stargates").map({ _key: 50000001, solarSystemID: 30000777, destination: { solarSystemID: 30000778, stargateID: 50000482 } })).toEqual([50000001, 30000777, 30000778]);
   });
 });

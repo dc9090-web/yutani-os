@@ -111,6 +111,13 @@ describe("loadPiMarket", () => {
     });
   });
 
+  it("keeps a recipe input whose type is missing from the game data", async () => {
+    await pool.query("DELETE FROM sde_types WHERE id = $1", [WATER]);
+    expect((await product(COOLANT)).recipe!.inputs).toEqual([
+      { typeId: ELECTROLYTES, quantity: 40 }, { typeId: WATER, quantity: 40 },
+    ]);
+  });
+
   it("is empty before the game data is imported", async () => {
     await resetSde(pool);
     expect(await loadPiMarket()).toEqual({ products: [], planetTypes: [], pricesAsOf: null });

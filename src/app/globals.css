@@ -573,7 +573,7 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-planet[aria-pressed="true"] { background: var(--yo-surface-control); }
 .pi-planet[aria-pressed="false"] { border-style: dashed; color: var(--yo-text-label); text-decoration: line-through; }
 .pi-map { padding: 16px; overflow-x: auto; }
-.pi-grid { display: grid; grid-template-columns: repeat(5, minmax(228px, 1fr)); gap: 12px; }
+.pi-grid { display: grid; grid-template-columns: repeat(5, minmax(240px, 1fr)); gap: 12px; }
 .pi-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pi-col .yo-label { margin: 0; padding: 0 8px 8px; }
 .pi-cell { position: relative; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 3px 7px; border: 1px solid transparent; border-radius: var(--yo-radius-small); background: transparent; color: var(--yo-text); font: 400 13px/1.25 var(--yo-font-ui); text-align: left; cursor: pointer; }
@@ -589,6 +589,14 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-icon { width: 24px; height: 24px; }
 .pi-name { flex: 1; min-width: 0; }
 .pi-price { flex: none; font-family: var(--yo-font-mono); font-size: 12.5px; color: var(--yo-text-muted); white-space: nowrap; }
+.pi-panel-head { flex-wrap: nowrap; align-items: center; }
+.pi-close { flex: none; height: 32px; padding: 0 12px; }
+/* Docked to the window while the map is on screen, in its own place under the map once scrolled to it. */
+@media (min-width: 900px) {
+  .pi-panel { position: sticky; bottom: 32px; z-index: 1; border-color: var(--yo-border-control); box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.55); }
+  /* A row reached with the keyboard scrolls clear of the docked panel. */
+  .pi-map:has(~ .pi-panel) .pi-cell { scroll-margin-bottom: 340px; }
+}
 .pi-figures { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0; }
 .pi-figure { display: flex; flex-direction: column; gap: 5px; }
 .pi-figure dd { margin: 0; font-size: 14px; }

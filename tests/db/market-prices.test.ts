@@ -102,7 +102,7 @@ describe("stalePriceIds", () => {
 
 describe("the fuller Jita columns", () => {
   const depth = async (typeId: number) => (await pool.query(
-    `SELECT jita_sell_percentile, jita_buy_percentile, jita_sell_volume, jita_buy_volume,
+    `SELECT jita_sell_min, jita_buy_max, jita_sell_percentile, jita_buy_percentile, jita_sell_volume, jita_buy_volume,
        jita_sell_orders, jita_buy_orders, jita_updated_at
      FROM market_prices WHERE type_id = $1`, [typeId])).rows[0];
   const row: JitaPriceRow = {
@@ -110,6 +110,7 @@ describe("the fuller Jita columns", () => {
     sellVolume: 4248454, buyVolume: 13528660, sellOrders: 10, buyOrders: 35,
   };
   const stored = {
+    jita_sell_min: "650", jita_buy_max: "660.4",
     jita_sell_percentile: "738.5", jita_buy_percentile: "660.3", jita_sell_volume: "4248454",
     jita_buy_volume: "13528660", jita_sell_orders: 10, jita_buy_orders: 35,
   };
@@ -120,9 +121,16 @@ describe("the fuller Jita columns", () => {
 
     await pool.query("UPDATE market_prices SET jita_updated_at = now() - interval '30 hours' WHERE type_id = 2389");
     const before = (await depth(2389)).jita_updated_at as Date;
-    await upsertJitaPrices([{ ...row, sellOrders: 11 }]);
+    await upsertJitaPrices([{
+      typeId: 2389, sellMin: 651, buyMax: 652, sellPercentile: 653, buyPercentile: 654,
+      sellVolume: 655, buyVolume: 656, sellOrders: 657, buyOrders: 658,
+    }]);
     const after = await depth(2389);
-    expect(after.jita_sell_orders).toBe(11);
+    expect(after).toEqual({
+      jita_sell_min: "651", jita_buy_max: "652", jita_sell_percentile: "653", jita_buy_percentile: "654",
+      jita_sell_volume: "655", jita_buy_volume: "656", jita_sell_orders: 657, jita_buy_orders: 658,
+      jita_updated_at: expect.any(Date),
+    });
     expect((after.jita_updated_at as Date).getTime()).toBeGreaterThan(before.getTime());
   });
 

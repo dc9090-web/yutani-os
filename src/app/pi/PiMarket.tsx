@@ -1,10 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { piCellPrice } from "../../lib/pi/format.js";
 import { PI_TIER_LABELS } from "../../lib/pi/groups.js";
 import { inputsOf, priceFor, producible, usedIn } from "../../lib/pi/relations.js";
 import type { PiMarketData, PiPriceMode } from "../../lib/pi/types.js";
-import { isk } from "../../lib/view/format.js";
-import { iskShort } from "../../lib/view/price.js";
 import { PiPanel } from "./PiPanel.js";
 
 const MODES: { id: PiPriceMode; label: string }[] = [
@@ -30,12 +29,6 @@ function storedPlanets(): number[] | null {
     const parsed: unknown = JSON.parse(localStorage.getItem(PLANETS_KEY) ?? "null");
     return Array.isArray(parsed) && parsed.every((id) => typeof id === "number") ? parsed : null;
   } catch { return null; }
-}
-
-/** A cell's price. Under half an ISK the short form would round to zero, so it shows the decimals. */
-function cellPrice(value: number | null): string {
-  if (value === null) return "—";
-  return value < 0.5 ? isk(value) : iskShort(value);
 }
 
 /** "14:05" in the viewer's time zone, with the date in front when it is not today. */
@@ -148,7 +141,7 @@ export function PiMarket({ data }: { data: PiMarketData }) {
                     <img src={`https://images.evetech.net/types/${p.typeId}/icon?size=32`} alt="" className="yo-tile pi-icon" loading="lazy" />
                     <span className="pi-name">{p.name}</span>
                     {relation === undefined ? null : <span className="yo-tag">{relation === "input" ? "In" : "Out"}</span>}
-                    <span className="pi-price">{cellPrice(priceFor(p.price, mode))}</span>
+                    <span className="pi-price">{piCellPrice(priceFor(p.price, mode))}</span>
                   </button>
                 );
               })}
@@ -158,7 +151,10 @@ export function PiMarket({ data }: { data: PiMarketData }) {
       </section>
 
       {selected === undefined ? null : (
-        <PiPanel product={selected} products={products} planetTypes={planetTypes} onSelect={setSelectedId} />
+        <PiPanel
+          product={selected} products={products} planetTypes={planetTypes}
+          onSelect={setSelectedId} onClose={() => setSelectedId(null)}
+        />
       )}
     </>
   );

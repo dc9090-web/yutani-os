@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { PiMarket } from "../../src/app/pi/PiMarket.js";
+import { namesLackingScope } from "../../src/app/pi/lacking-scope.js";
 import { ScopeNotice } from "../../src/app/pi/ScopeNotice.js";
 import type { PiMarketData, PiPrice } from "../../src/lib/pi/types.js";
-import { iskShort } from "../../src/lib/view/price.js";
+import { PLANETS_SCOPE } from "../../src/lib/auth/sso.js";
 
 const BARREN = 2016, GAS = 13, TEMPERATE = 11;
 const AQUEOUS = 2268, IONIC = 2309, ELECTROLYTES = 2390, WATER = 3645, COOLANT = 9832;
@@ -43,11 +45,11 @@ describe("PiMarket", () => {
     expect(screen.getAllByRole("heading").map((h) => h.textContent))
       .toEqual(["Raw", "Processed", "Refined", "Specialized", "Advanced"]);
     expect(within(map()).getAllByRole("button")).toHaveLength(5);
-    expect(cell("Coolant")).toHaveTextContent(iskShort(11700));
+    expect(cell("Coolant")).toHaveTextContent("11.7k ISK");
     expect(cell("Electrolytes")).toHaveTextContent("—");
   });
 
-  it("never rounds a price below half an ISK to zero", () => {
+  it("shows the decimals of a price of a few ISK", () => {
     render(<PiMarket data={data} />);
     expect(cell("Aqueous Liquids")).toHaveTextContent("0.30 ISK");
   });
@@ -55,9 +57,9 @@ describe("PiMarket", () => {
   it("switches every cell to the chosen price; split needs both sides", () => {
     render(<PiMarket data={data} />);
     fireEvent.click(screen.getByRole("radio", { name: "Buy" }));
-    expect(cell("Coolant")).toHaveTextContent(iskShort(10900));
+    expect(cell("Coolant")).toHaveTextContent("10.9k ISK");
     fireEvent.click(screen.getByRole("radio", { name: "Split" }));
-    expect(cell("Coolant")).toHaveTextContent(iskShort(11300));
+    expect(cell("Coolant")).toHaveTextContent("11.3k ISK");
     expect(cell("Water")).toHaveTextContent("—");
     expect(localStorage.getItem("pi.priceMode")).toBe("split");
   });
@@ -101,6 +103,47 @@ describe("PiMarket", () => {
     expect(panel()).toHaveTextContent("→ 20 per 30 min");
     expect(panel()).toHaveTextContent("Spread —");
     expect(cell("Coolant")).toHaveAttribute("data-relation", "output");
+  });
+
+  it("moves focus to the panel heading after selecting from the panel, but not after selecting in the map", () => {
+    render(<PiMarket data={data} />);
+    fireEvent.click(cell("Coolant"));
+    expect(screen.getByRole("heading", { name: "Coolant — Refined" })).not.toHaveFocus();
+    fireEvent.click(within(panel()!).getByRole("button", { name: "Water" }));
+    expect(screen.getByRole("heading", { name: "Water — Processed" })).toHaveFocus();
+  });
+
+  it("closes the panel with its button", () => {
+    render(<PiMarket data={data} />);
+    fireEvent.click(cell("Coolant"));
+    fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
+    expect(panel()).toBeNull();
+    expect(cell("Coolant")).not.toHaveAttribute("data-selected");
+  });
+
+  it.each([{ width: 390, scrolls: 1 }, { width: 1440, scrolls: 0 }])(
+    "scrolls the panel into view only where it is not docked ($width px)", ({ width, scrolls }) => {
+      const scroll = vi.fn();
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: width >= Number(/min-width: (\d+)px/.exec(query)![1]) }));
+      const original = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = scroll;
+      try {
+        render(<PiMarket data={data} />);
+        fireEvent.click(cell("Coolant"));
+        expect(scroll).toHaveBeenCalledTimes(scrolls);
+      } finally {
+        Element.prototype.scrollIntoView = original;
+        vi.unstubAllGlobals();
+      }
+    });
+
+  it("renders the defaults on the server, whatever storage holds", () => {
+    localStorage.setItem("pi.priceMode", "buy");
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(<PiMarket data={data} />);
+    expect(within(page).getByRole("radio", { name: "Sell" })).toHaveAttribute("checked");
+    expect(within(page).getByRole("radio", { name: "Buy" })).not.toHaveAttribute("checked");
+    expect(within(page).getByText(/^Jita prices/).textContent).toBe("Jita prices");
   });
 
   it("lists the planet types of a raw resource instead of a recipe", () => {
@@ -158,11 +201,23 @@ describe("PiMarket", () => {
     localStorage.setItem("pi.planets", JSON.stringify([GAS, 999]));
     render(<PiMarket data={data} />);
     expect(screen.getByRole("radio", { name: "Buy" })).toBeChecked();
-    expect(cell("Coolant")).toHaveTextContent(iskShort(10900));
+    expect(cell("Coolant")).toHaveTextContent("10.9k ISK");
     expect(planet("Gas")).toHaveAttribute("aria-pressed", "true");
     expect(planet("Barren")).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(planet("Barren"));
     expect(JSON.parse(localStorage.getItem("pi.planets")!)).toEqual([BARREN, GAS]);
+  });
+});
+
+describe("namesLackingScope", () => {
+  const able = { name: "Able", scopes: [PLANETS_SCOPE], tokenStatus: "ok" };
+  const lacking = { name: "Lacking", scopes: ["esi-assets.read_assets.v1"], tokenStatus: "ok" };
+  const rejected = { name: "Rejected", scopes: [PLANETS_SCOPE], tokenStatus: "needs_reauth" };
+
+  it("names only the characters whose token lacks the scope", () => {
+    expect(namesLackingScope([able, lacking, rejected], PLANETS_SCOPE)).toEqual(["Lacking"]);
+    expect(namesLackingScope([able, rejected], PLANETS_SCOPE)).toEqual([]);
+    expect(namesLackingScope([], PLANETS_SCOPE)).toEqual([]);
   });
 });
 

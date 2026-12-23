@@ -50,6 +50,10 @@ describe("producible", () => {
     expect(producible([...ps, made(30, 2, [WATER, 999])], new Set([2016])).has(30)).toBe(false);
   });
 
+  it("leaves out a recipe that lists no inputs", () => {
+    expect(producible([...ps, made(50, 1, [])], new Set([2016])).has(50)).toBe(false);
+  });
+
   it("terminates on a cycle and leaves it out when nothing raw feeds it", () => {
     const cyclic = [...ps, made(40, 2, [41]), made(41, 2, [40]), made(42, 2, [42])];
     const got = producible(cyclic, new Set([2016]));

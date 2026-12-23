@@ -16,7 +16,7 @@ export function usedIn(products: PiProduct[], typeId: number): number[] {
 /**
  * Raw resources any enabled planet type yields, plus everything whose inputs are
  * all producible. Grows the set until a pass adds nothing, so a recipe cycle
- * with no raw source stays out and cannot loop.
+ * with no raw source stays out and cannot loop. A recipe with no inputs is bad data and stays out too.
  */
 export function producible(products: PiProduct[], enabledPlanetTypeIds: ReadonlySet<number>): Set<number> {
   const result = new Set(
@@ -28,7 +28,7 @@ export function producible(products: PiProduct[], enabledPlanetTypeIds: Readonly
   do {
     size = result.size;
     for (const p of products) {
-      if (p.recipe?.inputs.every((i) => result.has(i.typeId))) result.add(p.typeId);
+      if (p.recipe?.inputs.length && p.recipe.inputs.every((i) => result.has(i.typeId))) result.add(p.typeId);
     }
   } while (result.size > size);
   return result;
