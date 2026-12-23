@@ -606,9 +606,73 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-link { padding: 0; border: 0; background: transparent; color: var(--yo-text); font: inherit; text-decoration: underline; text-decoration-color: var(--yo-border-control); text-underline-offset: 3px; cursor: pointer; }
 .pi-link:hover { text-decoration-color: currentColor; }
 .pi-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-size: 13px; color: var(--yo-text-muted); }
+/* The Planner tab: settings */
+.pi-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 28px; }
+.pi-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pi-field-value { display: flex; align-items: center; gap: 8px; }
+.pi-field > .yo-label { display: flex; align-items: center; gap: 6px; min-height: 18px; }
+/* As tall as the inputs beside it. */
+.pi-field .yo-tabs { height: 44px; }
+.pi-field .yo-tab { height: 36px; }
+.pi-field .yo-input { color-scheme: dark; }
+.pi-field select { max-width: 100%; }
+.pi-field input.yo-input { width: 84px; padding-right: 6px; font-family: var(--yo-font-mono); font-size: 13px; }
+.pi-field .yo-input[aria-invalid] { border-color: var(--yo-bad); outline-color: var(--yo-bad); }
+.pi-characters { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.pi-character { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13.5px; cursor: pointer; }
+.pi-character input { width: 16px; height: 16px; margin: 0; accent-color: var(--yo-accent); color-scheme: dark; }
+.pi-settings-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding-top: 16px; border-top: 1px solid var(--yo-border); }
+.pi-summary { margin: 0; }
+/* The Planner tab: tables */
+.pi-ranking { overflow-x: auto; }
+.pi-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.pi-table th { padding: 0 12px 10px; border-bottom: 1px solid var(--yo-border); font: 500 11px/1.4 var(--yo-font-ui); letter-spacing: 0.1em; text-transform: uppercase; text-align: left; color: var(--yo-text-label); white-space: nowrap; }
+.pi-table td { height: 40px; padding: 4px 12px; border-bottom: 1px solid var(--yo-border-row); }
+.pi-table .pi-num { text-align: right; }
+.pi-table td.pi-num { font-family: var(--yo-font-mono); font-size: 12.5px; color: var(--yo-text-muted); white-space: nowrap; }
+.pi-table td.pi-main { font-size: 13px; color: var(--yo-text); }
+.pi-sort { display: inline-flex; align-items: center; padding: 4px 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.pi-sort:hover, [aria-sort] > .pi-sort { color: var(--yo-text); }
+/* The mark and the asterisk keep their width when empty, so figures line up. */
+.pi-sort-mark { width: 14px; font-size: 8px; text-align: right; }
+.pi-asterisk { display: inline-block; width: 14px; padding-left: 3px; text-align: left; color: var(--yo-text-muted); }
+.pi-row { cursor: pointer; }
+.pi-row:hover { background: var(--yo-surface-open); }
+.pi-row[data-selected] { background: var(--yo-surface-control); box-shadow: inset 2px 0 var(--yo-accent); }
+.pi-product .pi-icon { display: inline-block; margin-right: 10px; vertical-align: middle; }
+.pi-row-button { padding: 4px 0; border: 0; background: transparent; color: var(--yo-text); font: inherit; text-align: left; vertical-align: middle; cursor: pointer; }
+.pi-kind, .pi-from { color: var(--yo-text-muted); }
+.pi-ranking-foot { align-items: center; }
+.pi-foot p { margin: 0; }
+.pi-stages { margin: 0; padding: 0; list-style: none; }
+@media (min-width: 761px) {
+  /* Room for the header's mark, as the asterisk leaves in a money column. */
+  .pi-table td.pi-num:not(:has(.pi-asterisk)) { padding-right: 26px; }
+}
+@media (min-width: 900px) {
+  .pi-ranking:has(~ .pi-panel) .pi-row-button { scroll-margin-bottom: 380px; }
+}
 @media (max-width: 760px) {
   .pi-notice { padding: 14px 16px; }
   .pi-controls .yo-card-meta { margin-left: 0; }
+  .pi-settings, .pi-ranking { padding: 16px; }
+  /* Each row becomes two or three lines; the header shrinks to its sort buttons. */
+  .pi-table, .pi-table tbody { display: block; }
+  .pi-table thead tr { display: flex; flex-wrap: wrap; gap: 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--yo-border); }
+  .pi-table th { padding: 0; border: 0; }
+  .pi-table th:not(.pi-num) { display: none; }
+  .pi-sort { min-height: 32px; }
+  .pi-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; padding: 10px 0; border-bottom: 1px solid var(--yo-border-row); }
+  .pi-table td { height: auto; padding: 0; border: 0; }
+  .pi-table .pi-product { order: 1; flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+  /* Breaks the line after the product and its main figure. */
+  .pi-row::after { content: ""; order: 2; flex-basis: 100%; }
+  .pi-table .pi-main { order: 2; }
+  .pi-table .pi-kind { order: 3; font-size: 12.5px; }
+  .pi-table .pi-from { order: 4; flex: 1 1 50%; font-size: 12.5px; }
+  .pi-table .pi-num:not(.pi-main) { order: 5; font-size: 12px; }
+  .pi-table td.pi-num:not(.pi-main)[data-label]::before { content: attr(data-label) " "; font-family: var(--yo-font-ui); color: var(--yo-text-label); }
+  .pi-num:not(.pi-main) .pi-asterisk { width: auto; }
 }
 
 /* ---------- Ships (Ships.dc.html, Panels layout) ---------- */

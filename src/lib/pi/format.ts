@@ -43,3 +43,46 @@ export function piUnits(value: number): string {
   const { figure, step } = scaled(value, UNIT_STEPS);
   return `${figure}${step.suffix}`;
 }
+
+const MONEY_STEPS: Step[] = [
+  { below: 1e3, unit: 1, decimals: 0, suffix: "" },
+  { below: 1e6, unit: 1e3, decimals: 1, suffix: "k" },
+  { below: 1e9, unit: 1e6, decimals: 2, suffix: "M" },
+  { below: Infinity, unit: 1e9, decimals: 2, suffix: "B" },
+];
+
+function signed(figure: number, suffix: string): string {
+  return figure === 0 ? "0" : `${figure < 0 ? "−" : ""}${Math.abs(figure)}${suffix}`;
+}
+
+/** An amount of ISK that may be a loss: "4.93M", "860k", "−1.2M". */
+export function piMoney(value: number): string {
+  const { figure, step } = scaled(Math.abs(value), MONEY_STEPS);
+  return signed(value < 0 ? -figure : figure, step.suffix);
+}
+
+/**
+ * `start` less each deduction, for a line of arithmetic the reader can check: every figure is in the
+ * unit of the largest, and the figures shown add up exactly. The running balance is what gets rounded,
+ * so a deduction can differ from its own rounding by one in its last digit, and the total never does.
+ */
+export function piMoneySum(start: number, deductions: number[]): { start: string; deductions: string[]; total: string } {
+  const { step } = scaled(Math.max(start, ...deductions), MONEY_STEPS);
+  const perUnit = 10 ** step.decimals;
+  /** Whole counts of the last digit shown, so that subtracting them is exact. */
+  const toDigits = (value: number) => Math.sign(value) * Math.round((Math.abs(value) / step.unit) * perUnit);
+  const show = (digits: number) => signed(digits / perUnit, step.suffix);
+
+  let balance = start;
+  const parts = deductions.map((deduction) => {
+    const before = toDigits(balance);
+    balance -= deduction;
+    return show(before - toDigits(balance));
+  });
+  return { start: show(toDigits(start)), deductions: parts, total: show(toDigits(balance)) };
+}
+
+/** A rate as a percentage with up to three decimals: 0.03375 → "3.375%". */
+export function piPercent(fraction: number): string {
+  return `${Number((fraction * 100).toFixed(3))}%`;
+}

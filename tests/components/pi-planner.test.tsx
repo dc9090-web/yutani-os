@@ -1,0 +1,271 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { PiPlanner } from "../../src/app/pi/PiPlanner.js";
+import type { PiPrice, PlannerCharacter } from "../../src/lib/pi/types.js";
+import { marketData, PA, PB, PC, PRODUCTS, SP2, withPrices, XAB, XAC } from "../pi/planner/fixtures.js";
+
+const characters: PlannerCharacter[] = [
+  { id: 1, name: "Alice", ccLevel: 5, planets: 6, customsCodeExpertise: 5, accounting: 5, brokerRelations: 5 },
+  { id: 2, name: "Bob", ccLevel: 5, planets: 5, customsCodeExpertise: 4, accounting: 4, brokerRelations: 4 },
+  { id: 3, name: "Cara", ccLevel: 1, planets: 2, customsCodeExpertise: 0, accounting: 0, brokerRelations: 0 },
+];
+const PRICES: Record<number, Partial<PiPrice>> = {
+  [PA]: { sellPercentile: 450, buyPercentile: 400 },
+  [PB]: { sellPercentile: 450, buyPercentile: 400 },
+  [PC]: { sellPercentile: 450, buyPercentile: 400 },
+  [XAB]: { sellPercentile: 11_700, buyPercentile: 11_000 },
+  [XAC]: { sellPercentile: 11_000, buyPercentile: 10_000 },
+  [SP2]: { sellPercentile: 62_000, buyPercentile: 60_000 },
+};
+const priced = (over: Record<number, Partial<PiPrice>> = {}) => marketData(withPrices(PRODUCTS, { ...PRICES, ...over }));
+const market = priced();
+
+const KEY = "pi.planner";
+const show = (data = market) => render(<PiPlanner market={data} characters={characters} />);
+const setups = () => screen.getByRole("table", { name: "What to make" });
+const chains = () => screen.getByRole("table", { name: "Make it all yourself" });
+const bodyRows = (table: HTMLElement) => within(table).getAllByRole("row").slice(1);
+const panel = () => screen.queryByRole("region", { name: /^(Extract|Factory|Make it all yourself): / });
+const stored = () => JSON.parse(localStorage.getItem(KEY)!) as Record<string, unknown>;
+const profitOf = (row: HTMLElement) => row.querySelector('[data-label="Profit"]')!.textContent;
+
+/** "−1.2M" → −1.2, "860k" → 0.86. */
+function millions(text: string): number {
+  const [, minus, figure, unit] = /^(−?)([\d.]+)([kM]?)$/.exec(text)!;
+  return (minus ? -1 : 1) * Number(figure) * { M: 1, k: 1e-3, "": 1e-6 }[unit as "M"];
+}
+
+beforeEach(() => localStorage.clear());
+
+describe("PiPlanner", () => {
+  it("sums up the default selection and its seller", () => {
+    show();
+    expect(screen.getByText(/^2 characters/)).toHaveTextContent(
+      "2 characters · 11 planets · seller Alice (sales tax 3.375%, broker 1.5%) · high-sec customs 15% for Alice",
+    );
+    expect(screen.getByRole("checkbox", { name: /^Alice/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /^Cara/ })).not.toBeChecked();
+    expect(screen.getByRole("option", { name: "Lowest fees (Alice)" })).toBeInTheDocument();
+  });
+
+  it("lists the most profitable setup first and marks what rests on the assumed rate", () => {
+    show();
+    const rows = bodyRows(setups());
+    expect(rows).toHaveLength(8);
+    expect(rows[0]).toHaveTextContent("Factory");
+    expect(rows[0]).toHaveTextContent("Refined AB");
+    expect(rows[0]).toHaveTextContent("processed → refined");
+    expect(rows[0]).toHaveTextContent("24,077 m³ in · 5,940 m³ out");
+    expect(profitOf(rows[0]!)).toBe("4.93M");
+    const extraction = rows.find((r) => /Extract.*Processed A/.test(r.textContent!))!;
+    expect(extraction).toHaveTextContent("Barren");
+    expect(profitOf(extraction)).toBe("1.33M*");
+    expect(extraction).not.toHaveTextContent("m³ in");
+    expect(within(setups().parentElement!).getByText("* rests on the assumed extraction rate")).toBeInTheDocument();
+    expect(screen.queryByText(/left out/)).toBeNull();
+  });
+
+  it("re-ranks when selling switches to orders, and remembers it", () => {
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Orders" }));
+    expect(profitOf(bodyRows(setups())[0]!)).toBe("8.11M");
+    expect(stored().selling).toBe("orders");
+  });
+
+  it("sorts by a clicked numeric header, and the other way on a second click", () => {
+    show();
+    const header = (name: string) => within(setups()).getByRole("columnheader", { name });
+    expect(header("Profit per day")).toHaveAttribute("aria-sort", "descending");
+    fireEvent.click(within(setups()).getByRole("button", { name: "Setup cost" }));
+    expect(header("Setup cost")).toHaveAttribute("aria-sort", "descending");
+    expect(header("Profit per day")).not.toHaveAttribute("aria-sort");
+    const costs = () => bodyRows(setups()).map((r) => millions(r.querySelector('[data-label="Setup cost"]')!.textContent!));
+    const down = costs();
+    expect(down).toEqual([...down].sort((a, b) => b - a));
+    fireEvent.click(within(setups()).getByRole("button", { name: "Setup cost" }));
+    expect(header("Setup cost")).toHaveAttribute("aria-sort", "ascending");
+    expect(costs()).toEqual([...down].sort((a, b) => a - b));
+  });
+
+  it("shows 15 setups until asked for all", () => {
+    const many = { ...market, planetTypes: [...market.planetTypes, ...[201, 202, 203].map((typeId) => ({ typeId, name: `Planet ${typeId}` }))] };
+    many.products = many.products.map((p) => (p.planetTypeIds.length ? { ...p, planetTypeIds: [...p.planetTypeIds, 201, 202, 203] } : p));
+    show(many);
+    expect(bodyRows(setups())).toHaveLength(15);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 23" }));
+    expect(bodyRows(setups())).toHaveLength(23);
+  });
+
+  it("opens a factory's figures, which add up to the row's profit", () => {
+    show();
+    fireEvent.click(bodyRows(setups())[0]!);
+    expect(panel()).toHaveTextContent("Factory: Refined AB (processed → refined)");
+    expect(panel()).toHaveTextContent("22 Advanced Industry Facilities, 1 launchpad, 2 storage · setup 13.29M ISK");
+    expect(panel()).toHaveTextContent("In per day: 21,120 Processed A, 21,120 Processed B");
+    expect(panel()).toHaveTextContent("Out per day: 2,640 Refined AB");
+    expect(panel()).toHaveTextContent("Revenue 29.04M − inputs 19.01M − import tax 1.27M − export tax 2.85M − fees 0.98M = 4.93M per day");
+    expect(panel()).toHaveTextContent("Hauling per reset: 24,077 m³ in · 5,940 m³ out");
+    expect(panel()).toHaveTextContent("Working capital: 57.02M ISK");
+    expect(panel()).toHaveTextContent("Assumes 15% high-sec customs tax (10% owner + 5% NPC for Alice).");
+  });
+
+  it("adds up for every row, to the last digit shown", () => {
+    show();
+    for (const row of bodyRows(setups())) {
+      fireEvent.click(row);
+      const line = within(panel()!).getByText(/^Revenue/).textContent!;
+      const [, start, less, total] = /^Revenue (\S+)((?: − [a-z ]+ \S+)+) = (\S+) per day$/.exec(line)!;
+      const parts = [...less!.matchAll(/ − [a-z ]+ (\S+)/g)].map((m) => millions(m[1]!));
+      expect(parts.reduce((left, part) => left - part, millions(start!))).toBeCloseTo(millions(total!), 6);
+      expect(Math.abs(millions(total!) - millions(profitOf(row)!.replace("*", "")))).toBeLessThanOrEqual(0.0051);
+    }
+  });
+
+  it("opens an extraction planet's figures", () => {
+    show();
+    fireEvent.click(bodyRows(setups()).find((r) => /Extract.*Processed A/.test(r.textContent!))!);
+    expect(panel()).toHaveTextContent("Extract: Processed A (Barren)");
+    expect(panel()).toHaveTextContent("4 Basic Industry Facilities, 1 launchpad, 16 heads on 2 extractor units · setup");
+    expect(panel()).not.toHaveTextContent("In per day");
+    expect(panel()).not.toHaveTextContent("Working capital");
+    expect(panel()).toHaveTextContent("Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program).");
+  });
+
+  it("opens from the keyboard's button and gives focus back on closing", () => {
+    show();
+    const button = within(bodyRows(setups())[0]!).getByRole("button", { name: "Refined AB" });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    const close = within(panel()!).getByRole("button", { name: "Close panel" });
+    close.focus();
+    fireEvent.click(close);
+    expect(panel()).toBeNull();
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(panel()).toBeNull();
+  });
+
+  it.each([{ width: 390, target: "Factory: Refined AB" }, { width: 1440, target: "Refined AB" }])(
+    "scrolls to the panel where it is in the page, and keeps the row clear of it where it is docked ($width px)", ({ width, target }) => {
+      const scrolled: (string | null)[] = [];
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: width >= Number(/min-width: (\d+)px/.exec(query)![1]) }));
+      const original = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function scroll(this: Element) { scrolled.push(this.textContent); };
+      try {
+        show();
+        fireEvent.click(bodyRows(setups())[0]!);
+        expect(scrolled).toHaveLength(1);
+        expect(scrolled[0]!.startsWith(target)).toBe(true);
+      } finally {
+        Element.prototype.scrollIntoView = original;
+        vi.unstubAllGlobals();
+      }
+    });
+
+  it("ranks the self-supplied chains and opens their stages", () => {
+    show();
+    const rows = bodyRows(chains());
+    expect(rows).toHaveLength(3);
+    const row = rows.find((r) => r.textContent!.includes("Refined AC"))!;
+    expect(row.querySelector('[data-label="Planets"]')!.textContent).toMatch(/^\d+\.\d$/);
+    fireEvent.click(row);
+    expect(panel()).toHaveTextContent("Make it all yourself: Refined AC");
+    const stages = within(panel()!).getAllByRole("listitem").map((li) => li.textContent);
+    expect(stages[0]).toMatch(/^1\.0 planets making Refined AC in a high-sec factory/);
+    expect(stages[1]).toMatch(/^\d+\.\d planets extracting Processed A on Barren/);
+    expect(stages[2]).toMatch(/^\d+\.\d planets extracting Processed C on Gas/);
+    expect(panel()).toHaveTextContent(/Revenue .* − customs .* − fees .* = .* per day/);
+    // One panel at a time.
+    fireEvent.click(bodyRows(setups())[0]!);
+    expect(panel()).toHaveTextContent("Factory: Refined AB");
+  });
+
+  it("asks for a character when none is ticked", () => {
+    show();
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Alice/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Bob/ }));
+    expect(screen.getByText("Select at least one character to rank setups.")).toBeInTheDocument();
+    expect(screen.queryAllByRole("table")).toHaveLength(0);
+    expect(stored().characterIds).toEqual([]);
+  });
+
+  it("changes the seller", () => {
+    show();
+    fireEvent.change(screen.getByRole("combobox", { name: "Seller" }), { target: { value: "2" } });
+    expect(screen.getByText(/^2 characters/)).toHaveTextContent("seller Bob (sales tax 4.2%, broker 1.8%)");
+    expect(stored().sellerId).toBe(2);
+  });
+
+  it("reads percentages as percentages", () => {
+    show();
+    fireEvent.change(screen.getByLabelText(/^High-sec owner tax/), { target: { value: "5" } });
+    expect(stored().highsecOwnerTax).toBeCloseTo(0.05, 12);
+    expect(screen.getByText(/^2 characters/)).toHaveTextContent("high-sec customs 10% for Alice");
+  });
+
+  it.each(["", "0", "99", "-1"])("keeps the last valid setting while a field holds %j", (value) => {
+    show();
+    const reset = screen.getByLabelText("Reset every");
+    fireEvent.change(reset, { target: { value: "7" } });
+    const summary = bodyRows(setups())[0]!.textContent;
+    fireEvent.change(reset, { target: { value } });
+    expect(reset).toHaveAttribute("aria-invalid", "true");
+    expect(stored().resetDays).toBe(7);
+    expect(bodyRows(setups())[0]!.textContent).toBe(summary);
+    fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
+    expect(screen.getByLabelText("Reset every")).toHaveValue(3);
+    expect(screen.getByLabelText("Reset every")).not.toHaveAttribute("aria-invalid");
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it.each(["{broken", '{"resetDays":99,"lowsecTax":-3,"sellerId":424242}'])("falls back to the defaults for %s", (raw) => {
+    localStorage.setItem(KEY, raw);
+    show();
+    expect(screen.getByLabelText("Reset every")).toHaveValue(3);
+    expect(screen.getByLabelText(/^Low-sec customs tax/)).toHaveValue(10);
+    expect(screen.getByRole("combobox", { name: "Seller" })).toHaveValue("");
+    expect(screen.getByText(/^2 characters/)).toHaveTextContent("seller Alice");
+    expect(profitOf(bodyRows(setups())[0]!)).toBe("4.93M");
+  });
+
+  it("still lists setups that lose money", () => {
+    show(priced({
+      [PA]: { sellPercentile: 450, buyPercentile: 1 }, [PB]: { sellPercentile: 450, buyPercentile: 1 }, [PC]: { sellPercentile: 450, buyPercentile: 1 },
+      [XAB]: { sellPercentile: 11_700, buyPercentile: 1 }, [XAC]: { sellPercentile: 11_000, buyPercentile: 1 }, [SP2]: { sellPercentile: 62_000, buyPercentile: 1 },
+    }));
+    const rows = bodyRows(setups());
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      expect(profitOf(row)).toMatch(/^−[\d.]+[kM]?\*?$/);
+      expect(row.querySelector(".yo-bad")).not.toBeNull();
+    }
+  });
+
+  it("counts the setups left out for a missing price", () => {
+    const { unmount } = show(priced({ [SP2]: {} }));
+    expect(screen.getByText("2 setups left out: a price is missing")).toBeInTheDocument();
+    unmount();
+    // Only selling Refined AC needs its buy price; Specialized costs its sell price.
+    show(priced({ [XAC]: { sellPercentile: 11_000 } }));
+    expect(screen.getByText("1 setup left out: a price is missing")).toBeInTheDocument();
+  });
+
+  it("applies stored settings after mount, while the server renders the defaults", () => {
+    localStorage.setItem(KEY, '{"selling":"orders"}');
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(<PiPlanner market={market} characters={characters} />);
+    expect(within(page).getByRole("radio", { name: "Instant" })).toHaveAttribute("checked");
+    expect(within(page).getByRole("radio", { name: "Orders" })).not.toHaveAttribute("checked");
+    show();
+    expect(screen.getByRole("radio", { name: "Orders" })).toBeChecked();
+    expect(profitOf(bodyRows(setups())[0]!)).toBe("8.11M");
+  });
+
+  it("shows only the loading card while the game data is missing", () => {
+    show({ products: [], planetTypes: [], pricesAsOf: null });
+    expect(screen.getByText("PI game data is still loading. It arrives a few minutes after an update; reload shortly.")).toBeInTheDocument();
+    expect(screen.queryAllByRole("heading")).toHaveLength(0);
+  });
+});

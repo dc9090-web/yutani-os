@@ -1,0 +1,95 @@
+// What the Planner tab shows: whose planets, who sells, and the rows of its tables. Pure and client-safe.
+import { grouped } from "../../view/format.js";
+import { piPercent } from "../format.js";
+import type { PiMarketData, PiPrice, PlannerCharacter } from "../types.js";
+import { evaluateChains, type ChainResult } from "./chains.js";
+import { brokerFee, highsecRate, programFactor, salesTax } from "./fees.js";
+import { indexProducts } from "./fit.js";
+import type { PlannerSettings } from "./settings.js";
+import { economicsFor, evaluateSetup, listSetups, type Assumption, type SetupResult } from "./setups.js";
+
+/** Command Center Upgrades from which a character is selected until the user chooses. */
+const DEFAULT_MIN_LEVEL = 4;
+
+export function selectedCharacters(all: PlannerCharacter[], settings: PlannerSettings): PlannerCharacter[] {
+  const ids = settings.characterIds;
+  return all.filter((c) => (ids === null ? c.ccLevel >= DEFAULT_MIN_LEVEL : ids.includes(c.id)));
+}
+
+const combinedFees = (c: PlannerCharacter): number => salesTax(c.accounting) + brokerFee(c.brokerRelations);
+
+/** The chosen seller while selected; otherwise whoever has the lowest combined fees, ties by name. */
+export function sellerOf(selected: PlannerCharacter[], settings: PlannerSettings): PlannerCharacter | null {
+  const chosen = selected.find((c) => c.id === settings.sellerId);
+  const [cheapest] = [...selected].sort((a, b) => combinedFees(a) - combinedFees(b) || a.name.localeCompare(b.name));
+  return chosen ?? cheapest ?? null;
+}
+
+/** Whose planets the tables describe: the highest command centre level, then Customs Code Expertise. */
+export function ownerOf(selected: PlannerCharacter[]): PlannerCharacter | null {
+  const [best] = [...selected].sort((a, b) => b.ccLevel - a.ccLevel || b.customsCodeExpertise - a.customsCodeExpertise);
+  return best ?? null;
+}
+
+export interface PlannerTables {
+  /** By profit, best first. */
+  setups: SetupResult[];
+  /** Setups that would fit but need a price that is missing. */
+  skippedForPrice: number;
+  /** By profit per planet, best first. */
+  chains: ChainResult[];
+  /** The tables show this character's planets: the best case among the selected. */
+  owner: PlannerCharacter | null;
+}
+
+/** Stands in for missing prices, only to tell a setup without a price from one that does not fit. */
+const ANY_PRICE: PiPrice = {
+  sell: 1, buy: 1, sellPercentile: 1, buyPercentile: 1,
+  sellVolume: 1, buyVolume: 1, sellOrders: 1, buyOrders: 1, jitaAt: "",
+};
+
+export function buildTables(
+  market: PiMarketData,
+  selected: PlannerCharacter[],
+  seller: PlannerCharacter | null,
+  settings: PlannerSettings,
+): PlannerTables {
+  const owner = ownerOf(selected);
+  if (owner === null || seller === null) return { setups: [], skippedForPrice: 0, chains: [], owner: null };
+
+  const index = indexProducts(market.products);
+  const fullyPriced = indexProducts(market.products.map((p) => ({ ...p, price: ANY_PRICE })));
+  const eco = {
+    extract: economicsFor("extract", settings, seller, owner),
+    factory: economicsFor("factory", settings, seller, owner),
+  };
+
+  const setups: SetupResult[] = [];
+  let skippedForPrice = 0;
+  for (const spec of listSetups(market)) {
+    const result = evaluateSetup(spec, index, market, eco[spec.kind]);
+    if (result) setups.push(result);
+    else if (evaluateSetup(spec, fullyPriced, market, eco[spec.kind])) skippedForPrice++;
+  }
+  setups.sort((a, b) => b.profit - a.profit);
+  return { setups, skippedForPrice, chains: evaluateChains(index, market, eco.extract, eco.factory), owner };
+}
+
+const ASSUMPTION_ORDER: readonly Assumption[] = ["lowsecTax", "rate", "highsecTax"];
+
+/** "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)." */
+export function assumptionText(assumptions: Assumption[], settings: PlannerSettings, owner: PlannerCharacter): string {
+  const { resetDays, lowsecRate, lowsecTax, highsecOwnerTax } = settings;
+  const words: Record<Assumption, () => string> = {
+    lowsecTax: () => `${piPercent(lowsecTax)} low-sec customs tax`,
+    rate: () => `${grouped(Math.round(lowsecRate * programFactor(resetDays)))} per head per hour (${resetDays}-day program)`,
+    highsecTax: () => {
+      const npc = highsecRate(owner.customsCodeExpertise, 0);
+      const total = highsecRate(owner.customsCodeExpertise, highsecOwnerTax);
+      return `${piPercent(total)} high-sec customs tax (${piPercent(highsecOwnerTax)} owner + ${piPercent(npc)} NPC for ${owner.name})`;
+    },
+  };
+  const parts = ASSUMPTION_ORDER.filter((a) => assumptions.includes(a)).map((a) => words[a]());
+  const last = parts.pop();
+  return `Assumes ${parts.length === 0 ? last : `${parts.join(", ")} and ${last}`}.`;
+}

@@ -1,21 +1,19 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { piCellPrice } from "../../lib/pi/format.js";
 import { PI_TIER_LABELS } from "../../lib/pi/groups.js";
 import { inputsOf, priceFor, producible, usedIn } from "../../lib/pi/relations.js";
 import type { PiMarketData, PiPriceMode } from "../../lib/pi/types.js";
+import { usePanel } from "./PanelShell.js";
+import { PiLoading } from "./PiLoading.js";
 import { PiPanel } from "./PiPanel.js";
+import { store, storedJson } from "./storage.js";
 
 const MODES: { id: PiPriceMode; label: string }[] = [
   { id: "sell", label: "Sell" }, { id: "buy", label: "Buy" }, { id: "split", label: "Split" },
 ];
 const MODE_KEY = "pi.priceMode";
 const PLANETS_KEY = "pi.planets";
-
-/** Storage can be blocked by the browser; the page then just forgets its settings. */
-function store(key: string, value: string): void {
-  try { localStorage.setItem(key, value); } catch { /* not remembered */ }
-}
 
 function storedMode(): PiPriceMode | null {
   try {
@@ -25,10 +23,8 @@ function storedMode(): PiPriceMode | null {
 }
 
 function storedPlanets(): number[] | null {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(PLANETS_KEY) ?? "null");
-    return Array.isArray(parsed) && parsed.every((id) => typeof id === "number") ? parsed : null;
-  } catch { return null; }
+  const parsed = storedJson(PLANETS_KEY);
+  return Array.isArray(parsed) && parsed.every((id) => typeof id === "number") ? parsed : null;
 }
 
 /** "14:05" in the viewer's time zone, with the date in front when it is not today. */
@@ -58,15 +54,7 @@ export function PiMarket({ data }: { data: PiMarketData }) {
   const [mode, setMode] = useState<PiPriceMode>("sell");
   /** The planet types switched on; null = never touched, so all of them. */
   const [chosen, setChosen] = useState<number[] | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-
-  const selectedCell = useRef<HTMLButtonElement>(null);
-
-  /** Focus inside the panel would be lost with it, so it goes back to the product's cell. */
-  const close = () => {
-    if (document.activeElement?.closest(".pi-panel")) selectedCell.current?.focus();
-    setSelectedId(null);
-  };
+  const { selected: selectedId, select: setSelectedId, opener: selectedCell, close } = usePanel<number>();
 
   useEffect(() => {
     setMode(storedMode() ?? "sell");
@@ -74,26 +62,13 @@ export function PiMarket({ data }: { data: PiMarketData }) {
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    if (selectedId === null) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selectedId]);
-
   const enabled = useMemo(
     () => new Set(planetTypes.map((p) => p.typeId).filter((id) => chosen === null || chosen.includes(id))),
     [planetTypes, chosen],
   );
   const makeable = useMemo(() => producible(products, enabled), [products, enabled]);
 
-  if (products.length === 0) {
-    return (
-      <div className="yo-card">
-        <p className="page-sub">PI game data is still loading. It arrives a few minutes after an update; reload shortly.</p>
-      </div>
-    );
-  }
+  if (products.length === 0) return <PiLoading />;
 
   const pickMode = (next: PiPriceMode) => {
     setMode(next);

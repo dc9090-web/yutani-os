@@ -5,6 +5,7 @@ import { PI_TIER_LABELS } from "../../lib/pi/groups.js";
 import { spreadPct, usedIn } from "../../lib/pi/relations.js";
 import type { PiPlanetType, PiPrice, PiProduct, PiRecipe } from "../../lib/pi/types.js";
 import { grouped, isk } from "../../lib/view/format.js";
+import { PanelShell } from "./PanelShell.js";
 
 const DASH = "—";
 const iskOrDash = (value: number | null | undefined): string => (value == null ? DASH : isk(value));
@@ -46,9 +47,6 @@ function ProductLinks({ items, products, onSelect }: {
   ));
 }
 
-/** From this width the stylesheet docks the panel to the window's lower edge (`.pi-panel`). */
-const DOCKED = "(min-width: 900px)";
-
 /** The selected product's figures, recipe and uses, under the map. */
 export function PiPanel({ product, products, planetTypes, onSelect, onClose }: {
   product: PiProduct;
@@ -62,7 +60,6 @@ export function PiPanel({ product, products, planetTypes, onSelect, onClose }: {
   const uses = usedIn(products, product.typeId).map((typeId) => ({ typeId }));
   const planets = planetTypes.filter((p) => product.planetTypeIds.includes(p.typeId)).map((p) => p.name);
 
-  const panel = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const pickedHere = useRef(false);
   const pick = (typeId: number) => {
@@ -73,15 +70,10 @@ export function PiPanel({ product, products, planetTypes, onSelect, onClose }: {
     // The clicked name is gone with the old product, and keyboard focus would go with it.
     if (pickedHere.current) heading.current?.focus({ preventScroll: true });
     pickedHere.current = false;
-    if (!window.matchMedia(DOCKED).matches) panel.current?.scrollIntoView?.({ block: "nearest" });
   }, [product.typeId]);
 
   return (
-    <section ref={panel} className="yo-card pi-panel" aria-labelledby="pi-panel-title">
-      <div className="yo-card-head pi-panel-head">
-        <h2 ref={heading} tabIndex={-1} id="pi-panel-title" className="yo-card-title">{`${product.name} — ${PI_TIER_LABELS[product.tier]}`}</h2>
-        <button type="button" className="yo-btn pi-close" aria-label="Close panel" onClick={onClose}>Close</button>
-      </div>
+    <PanelShell title={`${product.name} — ${PI_TIER_LABELS[product.tier]}`} subject={product.typeId} heading={heading} onClose={onClose}>
       <dl className="pi-figures">
         <Figure label="Sell" value={iskOrDash(price?.sell)} />
         <Figure label="Buy" value={iskOrDash(price?.buy)} />
@@ -107,6 +99,6 @@ export function PiPanel({ product, products, planetTypes, onSelect, onClose }: {
         <span className="yo-mono">{product.volume === null ? DASH : grouped(product.volume)} m³ per unit</span>
         <a className="pi-link" href={`https://market.fuzzwork.co.uk/type/${product.typeId}/`} target="_blank" rel="noreferrer">Fuzzwork ↗</a>
       </div>
-    </section>
+    </PanelShell>
   );
 }
