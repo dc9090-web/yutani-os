@@ -35,13 +35,14 @@ export const systems: PiSystem[] = [
   near(5, "Remote", Array<number>(5).fill(PLANET_AB), { jumps: 9, lowsecJumps: 5 }),
 ];
 
-export function show({ map = systems, observations = NO_OBSERVATIONS, data = market, characters = [plannerCharacter(1, "Alice")] }: {
+export function show({ map = systems, observations = NO_OBSERVATIONS, data = market, characters = [plannerCharacter(1, "Alice")], coloniesPerDay = null }: {
   map?: PiSystem[];
   observations?: PiObservations;
   data?: PiMarketData;
   characters?: PlannerCharacter[];
+  coloniesPerDay?: number | null;
 } = {}) {
-  return render(<PiPlanner market={data} characters={characters} systems={map} observations={observations} />);
+  return render(<PiPlanner market={data} characters={characters} systems={map} observations={observations} coloniesPerDay={coloniesPerDay} />);
 }
 
 export const where = () => screen.getByRole("table", { name: "Where" });

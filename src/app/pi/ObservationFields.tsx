@@ -228,6 +228,24 @@ function Reading({ planetId, typeId, resource, planet, stored, onSave, onUnsaved
   );
 }
 
+/** What a colony measured for one raw resource. It wins over a typed reading, so there is nothing to type. */
+function ColonyReading({ resource, planet, reading, characterName }: {
+  resource: string;
+  planet: string;
+  reading: ResourceObservation;
+  characterName: string;
+}) {
+  return (
+    <div role="group" aria-label={`${resource}, ${planet}`} className="pi-reading">
+      <span className="pi-reading-name">{resource}</span>
+      <p className="pi-reading-note">
+        <span className="yo-mono">{grouped(Math.round(rateAtReference(reading)))}</span>
+        {` per head per hour at ${RATE_REFERENCE_DAYS} days · from ${characterName}'s colony`}
+      </p>
+    </div>
+  );
+}
+
 /** What the owner reads in-game for one planet. Saved on leaving a row or on Enter, not per keystroke. */
 export function ObservationFields({ planet, name, raws, index, observations, onSave, onUnsaved, onForget }: {
   planet: PiSystemPlanet;
@@ -254,13 +272,18 @@ export function ObservationFields({ planet, name, raws, index, observations, onS
           <span className="yo-label pi-reading-name">Extractor window</span>
           {READING.map(({ key, label }) => <span key={key} className="yo-label">{label}</span>)}
         </div>
-        {raws.map((typeId) => (
-          <Reading
-            key={typeId} planetId={planet.id} typeId={typeId} resource={nameOf(index, typeId)} planet={name}
-            stored={observations.resources.find((r) => r.planetId === planet.id && r.typeId === typeId)}
-            onSave={onSave} onUnsaved={onUnsaved} onForget={onForget}
-          />
-        ))}
+        {raws.map((typeId) => {
+          const stored = observations.resources.find((r) => r.planetId === planet.id && r.typeId === typeId);
+          const resource = nameOf(index, typeId);
+          return stored?.colony ? (
+            <ColonyReading key={typeId} resource={resource} planet={name} reading={stored} characterName={stored.colony.characterName} />
+          ) : (
+            <Reading
+              key={typeId} planetId={planet.id} typeId={typeId} resource={resource} planet={name} stored={stored}
+              onSave={onSave} onUnsaved={onUnsaved} onForget={onForget}
+            />
+          );
+        })}
       </div>
     </div>
   );

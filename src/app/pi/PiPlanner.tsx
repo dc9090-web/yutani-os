@@ -31,13 +31,15 @@ type Open = { setup: string } | { chain: number } | { slot: string };
  * The settings are remembered in the browser and, like the Market tab's, read after hydration, so the
  * first client render matches the server's.
  */
-export function PiPlanner({ market, characters, systems, observations: loaded }: {
+export function PiPlanner({ market, characters, systems, observations: loaded, coloniesPerDay }: {
   market: PiMarketData;
   characters: PlannerCharacter[];
   /** Within the widest search distance; empty until the map is imported. */
   systems: PiSystem[];
-  /** The readings stored when the page was loaded. */
+  /** The readings, typed and from colonies, when the page was loaded. */
   observations: PiObservations;
+  /** What the colonies make now, in ISK; null when there are none. */
+  coloniesPerDay: number | null;
 }) {
   const [settings, setSettings] = useState<PlannerSettings>(DEFAULT_SETTINGS);
   const { selected: open, select, opener, close } = usePanel<Open>();
@@ -122,7 +124,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded }:
         </>
       )}
       <PlanSection
-        plan={plan} settings={settings} index={index} systems={chosen.map((s) => s.system)}
+        plan={plan} coloniesPerDay={coloniesPerDay} settings={settings} index={index} systems={chosen.map((s) => s.system)}
         selectedKey={slotKey} opener={opener} onSelect={(key) => select(key === slotKey ? null : { slot: key })}
       />
       {setup === undefined ? null : (

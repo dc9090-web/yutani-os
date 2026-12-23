@@ -80,9 +80,11 @@ export function Warnings({ warnings, index, settings, systems }: {
 }
 
 /** "The plan": what each of the selected characters' planets should run, and what that comes to. */
-export function PlanSection({ plan, settings, index, systems, selectedKey, opener, onSelect }: {
+export function PlanSection({ plan, coloniesPerDay, settings, index, systems, selectedKey, opener, onSelect }: {
   /** Null when nobody is selected. */
   plan: Plan | null;
+  /** What the colonies make now, in ISK; null when there are none. */
+  coloniesPerDay: number | null;
   settings: PlannerSettings;
   index: ProductIndex;
   /** Those in use. */
@@ -101,6 +103,9 @@ export function PlanSection({ plan, settings, index, systems, selectedKey, opene
       {plan === null ? <p className="yo-empty">Select at least one character to plan for.</p> : (
         <>
           <Totals plan={plan} />
+          {coloniesPerDay === null ? null : (
+            <div className="pi-foot"><p>{`Your colonies now make about ${piMoney(coloniesPerDay)} a day, before customs tax and fees.`}</p></div>
+          )}
           <Warnings warnings={plan.warnings} index={index} settings={settings} systems={systems} />
           {plan.characters.map(({ character, slots, empty }) => (
             <div key={character.id} className="pi-plan-character">

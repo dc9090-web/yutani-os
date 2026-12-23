@@ -53,6 +53,9 @@ const ACCOUNTING = 16622;
 const BROKER_RELATIONS = 3446;
 
 export const EXTRACTOR_GROUP_ID = 1026;
+/** The buildings of a colony that extract and that make something. */
+export const EXTRACTOR_CONTROL_GROUP_ID = 1063;
+export const FACTORY_GROUP_ID = 1028;
 export const HARVESTER_TYPE_ATTRIBUTE = 709;
 export const PLANET_RESTRICTION_ATTRIBUTE = 1632;
 
@@ -131,4 +134,19 @@ export async function getPlanetRows(systemIds: number[]): Promise<{ id: number; 
      FROM sde_planets WHERE solar_system_id = ANY($1::int[])
      ORDER BY solar_system_id, celestial_index`, [systemIds]);
   return rows;
+}
+
+/** Planets by id: each one's system, type and celestial index. */
+export async function getPlanetsById(ids: number[]): Promise<{ id: number; systemId: number; typeId: number; index: number }[]> {
+  const { rows } = await getPool().query<{ id: number; systemId: number; typeId: number; index: number }>(
+    `SELECT id, solar_system_id AS "systemId", type_id AS "typeId", celestial_index AS "index"
+     FROM sde_planets WHERE id = ANY($1::int[])`, [ids]);
+  return rows;
+}
+
+/** type id → group id for the given types, unpublished ones included (command centers are). */
+export async function getTypeGroups(typeIds: number[]): Promise<Map<number, number>> {
+  const { rows } = await getPool().query<{ id: number; groupId: number }>(
+    `SELECT id, group_id AS "groupId" FROM sde_types WHERE id = ANY($1::int[])`, [typeIds]);
+  return new Map(rows.map((r) => [r.id, r.groupId]));
 }

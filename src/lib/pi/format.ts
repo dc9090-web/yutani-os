@@ -92,3 +92,10 @@ export function piSignedPercent(fraction: number): string {
   const figure = (Math.abs(fraction) * 100).toFixed(1);
   return `${fraction < 0 && figure !== "0.0" ? "−" : ""}${figure}%`;
 }
+
+const NUMERALS = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+
+/** "Tama XIV". Planets number well past the five skill levels `roman` in view/format knows. */
+export function planetLabel(system: string, index: number): string {
+  return `${system} ${"X".repeat(Math.floor(index / 10))}${NUMERALS[index % 10]}`;
+}

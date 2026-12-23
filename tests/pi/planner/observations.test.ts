@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { indexObservations, parseObservationWrite, rateAtReference } from "../../../src/lib/pi/planner/observations.js";
+import { indexObservations, parseObservationWrite, rateAtReference, withColonyReadings } from "../../../src/lib/pi/planner/observations.js";
 
 const planet = (value: unknown, extra: object = {}) => ({ kind: "planet", planetId: 40_000_001, value, ...extra });
 const resource = (value: unknown, extra: object = {}) =>
@@ -78,6 +78,16 @@ describe("parseObservationWrite", () => {
     ["an array", []],
   ])("rejects %s", (_, body) => {
     expect(parseObservationWrite(body)).toBeNull();
+  });
+});
+
+describe("withColonyReadings", () => {
+  it("replaces a typed reading only on the same planet and resource", () => {
+    const typed = (planetId: number, typeId: number) => ({ planetId, typeId, ...READING });
+    const measured = { ...typed(7, 2268), unitsPerHour: 1, colony: { characterName: "Ann" } };
+    const planets = [{ planetId: 7, ...TAX }];
+    expect(withColonyReadings({ planets, resources: [typed(7, 2268), typed(7, 2309), typed(8, 2268)] }, [measured]))
+      .toEqual({ planets, resources: [typed(7, 2309), typed(8, 2268), measured] });
   });
 });
 

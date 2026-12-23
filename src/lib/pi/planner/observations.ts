@@ -64,3 +64,10 @@ export function indexObservations(o: PiObservations): ObservationIndex {
     rate: new Map(o.resources.map((r) => [`${r.planetId}:${r.typeId}`, rateAtReference(r)])),
   };
 }
+
+/** `stored` with the colonies' own readings, each in the place of a typed one for its planet and resource. */
+export function withColonyReadings(stored: PiObservations, readings: ResourceObservation[]): PiObservations {
+  const keyOf = (r: ResourceObservation) => `${r.planetId}:${r.typeId}`;
+  const measured = new Set(readings.map(keyOf));
+  return { ...stored, resources: [...stored.resources.filter((r) => !measured.has(keyOf(r))), ...readings] };
+}

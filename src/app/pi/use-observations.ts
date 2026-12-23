@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import type { ObservationWrite } from "../../lib/pi/planner/observations.js";
+import { withColonyReadings, type ObservationWrite } from "../../lib/pi/planner/observations.js";
 import type { PiObservations } from "../../lib/pi/types.js";
 
 /** Stores one reading. Resolves to why it could not be stored, or to null when it was. */
@@ -30,7 +30,8 @@ export function rowKey(planetId: number, typeId: number | null): string {
 export interface FailedSave { row: string; planetId: number; typeId: number | null; reason: string }
 
 /**
- * The owner's readings, replaced by the full set each successful save answers with. Saves go out one at
+ * The owner's readings, replaced by the full set each successful save answers with, and the colonies' own,
+ * which stay. Saves go out one at
  * a time: an answer that came late would otherwise bring back what a newer one has replaced. A failure
  * is kept, because its row may no longer be shown, until that row is saved or `forget` is called for it:
  * its edit was taken back, or the owner dismissed the message.
@@ -61,7 +62,8 @@ export function useObservations(initial: PiObservations): {
         setFailed((all) => [...all.filter((f) => f.row !== row), { row, planetId: write.planetId, typeId, reason }]);
         return reason;
       }
-      setObservations(result.stored);
+      // The answer holds only what was typed.
+      setObservations((now) => withColonyReadings(result.stored, now.resources.filter((r) => r.colony !== undefined)));
       forget(row);
       return null;
     });

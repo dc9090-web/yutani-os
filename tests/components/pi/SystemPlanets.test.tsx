@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { lowsecSystem, PLANET_AB } from "../../pi/planner/fixtures.js";
+import { lowsecSystem, PLANET_AB, RA } from "../../pi/planner/fixtures.js";
 import { bodyOf, cell, NO_OBSERVATIONS, show, stubEndpoint, systemRow } from "./support.js";
 
 const planets = () => screen.queryByRole("table", { name: /^Planets in/ });
@@ -167,6 +167,21 @@ describe("SystemPlanets", () => {
     enter(tax("Poor I"), "");
     await waitFor(() => expect(cell(planetRow("Poor I"), "Profit")).toBe(profit));
     expect(bodyOf(fetch, 1)).toEqual({ kind: "planet", planetId: 301, value: null });
+  });
+
+  it("keeps a colony's reading when another row is saved and cleared", async () => {
+    const fetch = stubEndpoint();
+    show({ observations: { planets: [], resources: [{ planetId: 301, typeId: RA, unitsPerHour: 9000, heads: 4, programHours: 72, colony: { characterName: "Ann" } }] } });
+    pick("Poor");
+    const line = () => screen.getByRole("group", { name: "Raw A, Poor I" });
+    const profit = cell(planetRow("Poor I"), "Profit");
+    enter(tax("Poor I"), "3");
+    await waitFor(() => expect(cell(planetRow("Poor I"), "Profit")).not.toBe(profit));
+    expect(line()).toHaveTextContent("from Ann's colony");
+    enter(tax("Poor I"), "");
+    await waitFor(() => expect(cell(planetRow("Poor I"), "Profit")).toBe(profit));
+    expect(line()).toHaveTextContent("from Ann's colony");
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it.each([

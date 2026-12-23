@@ -1,10 +1,18 @@
+import { hasScope, PLANETS_SCOPE } from "../auth/sso.js";
+import { listCharacters } from "../db/characters.js";
 import {
-  getPiCharacterSkillRows, getPiExtractorRows, getPiProductRows, getPiSchematicRows,
-  getPlanetRows, getStargateEdges, getSystemRows, type PiProductRow, type PiSchematicRow,
+  EXTRACTOR_CONTROL_GROUP_ID, FACTORY_GROUP_ID, getPiCharacterSkillRows, getPiExtractorRows, getPiProductRows,
+  getPiSchematicRows, getPlanetRows, getPlanetsById, getStargateEdges, getSystemRows, getTypeGroups,
+  type PiProductRow, type PiSchematicRow,
 } from "../db/pi.js";
+import { getColonies, getColonyChecks, type ColonyPinRow } from "../db/pi-colonies.js";
 import { getObservations } from "../db/pi-observations.js";
+import { colonyReadings } from "../pi/colonies/readings.js";
+import type { Colony, ColonyExtractor, ColonyFactoryGroup, PiColoniesData } from "../pi/colonies/types.js";
+import { planetLabel } from "../pi/format.js";
 import { PI_GROUP_TIERS } from "../pi/groups.js";
 import { JITA_SYSTEM_ID, MAX_SEARCH_JUMPS, routesFrom } from "../pi/planner/map.js";
+import { withColonyReadings } from "../pi/planner/observations.js";
 import type { PiMarketData, PiObservations, PiPlanetType, PiPrice, PiProduct, PiRecipe, PiSystem, PiSystemPlanet, PlannerCharacter } from "../pi/types.js";
 import { secClass } from "../view/format.js";
 
@@ -122,6 +130,86 @@ export async function loadPlannerSystems(): Promise<PiSystem[]> {
   return [...systems.values()].sort((a, b) => a.jumps - b.jumps || a.name.localeCompare(b.name));
 }
 
-export async function loadPiObservations(): Promise<PiObservations> {
-  return getObservations();
+/** Typed readings plus the colonies' own; a colony reading replaces a typed one for the same planet and resource. */
+export async function loadPiObservations(colonies: Colony[] = []): Promise<PiObservations> {
+  return withColonyReadings(await getObservations(), colonyReadings(colonies));
+}
+
+function extractorOf(pin: ColonyPinRow): ColonyExtractor {
+  return {
+    productTypeId: pin.productTypeId,
+    heads: pin.heads ?? 0,
+    qtyPerCycle: pin.qtyPerCycle,
+    cycleSeconds: pin.cycleSeconds,
+    installAt: pin.installTime?.toISOString() ?? null,
+    expiryAt: pin.expiryTime?.toISOString() ?? null,
+  };
+}
+
+/** One group per product; `outputs` is schematic id → type made. */
+function factoryGroups(pins: ColonyPinRow[], outputs: ReadonlyMap<number, number>): ColonyFactoryGroup[] {
+  const counts = new Map<number | null, number>();
+  for (const { schematicId } of pins) {
+    const output = schematicId === null ? null : outputs.get(schematicId) ?? null;
+    counts.set(output, (counts.get(output) ?? 0) + 1);
+  }
+  return [...counts].map(([outputTypeId, count]) => ({ outputTypeId, count }));
+}
+
+function stockOf(pins: ColonyPinRow[]): Colony["stock"] {
+  const amounts = new Map<number, number>();
+  for (const { typeId, amount } of pins.flatMap((p) => p.contents)) amounts.set(typeId, (amounts.get(typeId) ?? 0) + amount);
+  return [...amounts].map(([typeId, amount]) => ({ typeId, amount })).sort((a, b) => a.typeId - b.typeId);
+}
+
+/** Every character's colonies as last stored, with the names the game data has for them. */
+export async function loadPiColonies(): Promise<PiColoniesData> {
+  const [characters, skilled, checks, rows, schematicRows] = await Promise.all([
+    listCharacters(), loadPlannerCharacters(), getColonyChecks(), getColonies(), getPiSchematicRows(),
+  ]);
+  const [planetRows, systemRows, groups] = await Promise.all([
+    getPlanetsById([...new Set(rows.map((c) => c.planetId))]),
+    getSystemRows([...new Set(rows.map((c) => c.solarSystemId))]),
+    getTypeGroups([...new Set(rows.flatMap((c) => c.pins.map((p) => p.typeId)))]),
+  ]);
+  const slots = new Map(skilled.map((c) => [c.id, c.planets]));
+  const names = new Map(characters.map((c) => [c.id, c.name]));
+  const planets = new Map(planetRows.map((p) => [p.id, p]));
+  const systems = new Map(systemRows.map((s) => [s.id, s]));
+  const outputs = new Map(schematicRows.filter((r) => !r.isInput).map((r) => [r.schematicId, r.typeId]));
+
+  const colonies = rows.map((row): Colony => {
+    const planet = planets.get(row.planetId);
+    const system = systems.get(row.solarSystemId);
+    const systemName = system?.name ?? `System ${row.solarSystemId}`;
+    const inGroup = (groupId: number) => row.pins.filter((p) => groups.get(p.typeId) === groupId);
+    return {
+      characterId: row.characterId,
+      characterName: names.get(row.characterId) ?? `Character ${row.characterId}`,
+      planetId: row.planetId,
+      planetName: planet ? planetLabel(systemName, planet.index) : `Planet ${row.planetId}`,
+      planetType: row.planetType.charAt(0).toUpperCase() + row.planetType.slice(1),
+      systemId: row.solarSystemId,
+      systemName,
+      security: system?.security ?? null,
+      ccLevel: row.upgradeLevel,
+      lastUpdate: row.lastUpdate.toISOString(),
+      extractors: inGroup(EXTRACTOR_CONTROL_GROUP_ID).map(extractorOf),
+      factories: factoryGroups(inGroup(FACTORY_GROUP_ID), outputs),
+      stock: stockOf(row.pins),
+    };
+  });
+
+  return {
+    characters: characters
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        planets: slots.get(c.id) ?? 1,
+        hasScope: hasScope(c, PLANETS_SCOPE),
+        checkedAt: checks.get(c.id)?.toISOString() ?? null,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    colonies: colonies.sort((a, b) => a.characterName.localeCompare(b.characterName) || a.planetName.localeCompare(b.planetName)),
+  };
 }

@@ -27,7 +27,7 @@ const market = priced();
 
 const KEY = "pi.planner";
 /** The tests of the systems have a map: see `pi/`. */
-const noMap = { systems: [], observations: { planets: [], resources: [] } as PiObservations };
+const noMap = { systems: [], observations: { planets: [], resources: [] } as PiObservations, coloniesPerDay: null };
 const show = (data = market) => render(<PiPlanner market={data} characters={characters} {...noMap} />);
 const setups = () => screen.getByRole("table", { name: "What to make" });
 const chains = () => screen.getByRole("table", { name: "Make it all yourself" });

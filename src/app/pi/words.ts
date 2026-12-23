@@ -8,6 +8,8 @@ import type { SetupKind, SetupSpec } from "../../lib/pi/planner/setups.js";
 import type { PiPlanetType, PiSystem } from "../../lib/pi/types.js";
 import { grouped } from "../../lib/view/format.js";
 
+export { planetLabel } from "../../lib/pi/format.js";
+
 export const KIND_LABEL: Readonly<Record<SetupKind, string>> = { extract: "Extract", factory: "Factory" };
 
 export function nameOf(index: ProductIndex, typeId: number): string {
@@ -16,13 +18,6 @@ export function nameOf(index: ProductIndex, typeId: number): string {
 
 export function planetName(planetTypes: PiPlanetType[], typeId: number | null): string {
   return planetTypes.find((p) => p.typeId === typeId)?.name ?? `Type ${typeId}`;
-}
-
-const NUMERALS = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
-
-/** "Tama XIV". Planets number well past the five skill levels `roman` in view/format knows. */
-export function planetLabel(system: string, index: number): string {
-  return `${system} ${"X".repeat(Math.floor(index / 10))}${NUMERALS[index % 10]}`;
 }
 
 /** Where the product comes from: the planet type, or a factory's tiers ("processed → refined"). */

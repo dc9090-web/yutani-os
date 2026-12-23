@@ -47,6 +47,14 @@ describe("PlanSection", () => {
     expect(total("Working capital")).toMatch(/M$/);
   });
 
+  it("says what the colonies make now, when there are any", () => {
+    const { unmount } = show({ coloniesPerDay: 4_930_000 });
+    expect(within(section()).getByText("Your colonies now make about 4.93M a day, before customs tax and fees.")).toBeInTheDocument();
+    unmount();
+    show({ coloniesPerDay: null });
+    expect(section()).not.toHaveTextContent("Your colonies");
+  });
+
   it("says where each planet is", () => {
     show({ data: thin() });
     expect(text()[0]).toMatch(/^Factory.*Any high-sec planet/);

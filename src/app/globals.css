@@ -692,6 +692,8 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-reading-note.yo-bad { color: var(--yo-bad); }
 /* A second note goes under the first, not under the resource's name. */
 .pi-reading-note ~ .pi-reading-note { grid-column: 2 / -1; }
+/* A colony's reading stands where the fields would. */
+.pi-reading-name + .pi-reading-note { grid-column: 2 / -1; }
 .pi-observations .yo-input { height: 36px; min-width: 0; font-family: var(--yo-font-mono); font-size: 13px; }
 .pi-observations .yo-input[aria-invalid] { border-color: var(--yo-bad); outline-color: var(--yo-bad); }
 .pi-observations .yo-input:disabled { color: var(--yo-text-muted); background: var(--yo-surface-sunken); }
@@ -758,7 +760,7 @@ a:not([class]):hover { color: var(--yo-text); }
   .pi-observations-row > td { display: block; }
   .pi-office { flex: 1 1 100%; flex-flow: row wrap; align-items: flex-end; gap: 4px 20px; }
   .pi-reading { grid-template-columns: 1fr 72px 1fr; }
-  .pi-reading-name, .pi-reading-note, .pi-reading-note ~ .pi-reading-note { grid-column: 1 / -1; }
+  .pi-reading-name, .pi-reading-note, .pi-reading-note ~ .pi-reading-note, .pi-reading-name + .pi-reading-note { grid-column: 1 / -1; }
 }
 
 /* ---------- Ships (Ships.dc.html, Panels layout) ---------- */

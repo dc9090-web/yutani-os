@@ -283,6 +283,13 @@ describe("ObservationFields: extraction", () => {
     expect(screen.getByRole("group", { name: "Raw B, Poor I" })).not.toHaveTextContent("per head per hour at");
   });
 
+  it("shows a colony's reading in place of the fields, and leaves the other resources theirs", () => {
+    show({ planets: [], resources: [{ planetId: 301, typeId: RA, unitsPerHour: 9000, heads: 4, programHours: 72, colony: { characterName: "Ann" } }] });
+    expect(raw()).toHaveTextContent("Raw A2,250 per head per hour at 3 days · from Ann's colony");
+    expect(within(raw()).queryAllByRole("textbox")).toEqual([]);
+    expect(within(screen.getByRole("group", { name: "Raw B, Poor I" })).getAllByRole("textbox")).toHaveLength(3);
+  });
+
   it("keeps a failed reading in the fields", async () => {
     onSave.mockResolvedValueOnce("unknown planet or resource");
     show(withReading);
