@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateChains } from "../../../src/lib/pi/planner/chains.js";
+import { evaluateChains, rankChains } from "../../../src/lib/pi/planner/chains.js";
 import { indexProducts } from "../../../src/lib/pi/planner/fit.js";
 import type { Economics } from "../../../src/lib/pi/planner/setups.js";
 import type { PiProduct } from "../../../src/lib/pi/types.js";
@@ -128,5 +128,23 @@ describe("evaluateChains", () => {
       p.planetTypeIds.includes(PLANET_C) ? { ...p, planetTypeIds: [] } : p,
     );
     expect(chains({ products }).map((c) => c.productId)).toEqual([XAB]);
+  });
+});
+
+describe("rankChains", () => {
+  const rank = (products: PiProduct[]) => rankChains(indexProducts(products), marketData(products), extractEco, factoryEco);
+
+  it("counts the products that can be made but have no price to sell at", () => {
+    expect(rank(priced)).toEqual({ chains: chains(), skippedForPrice: 0 });
+    const unpriced = priced.map((p) => (p.typeId === XAC ? { ...p, price: null } : p));
+    const r = rank(unpriced);
+    expect(r.skippedForPrice).toBe(1);
+    expect(r.chains.map((c) => c.productId).sort()).toEqual([XAB, SP2]);
+  });
+
+  it("does not count a product that extraction cannot supply", () => {
+    // Without a planet for Raw C, neither Refined AC nor Specialized can be made at all.
+    const noC = PRODUCTS.map((p) => ({ ...p, planetTypeIds: p.planetTypeIds.filter((id) => id !== PLANET_C) }));
+    expect(rank(noC)).toEqual({ chains: [], skippedForPrice: 1 });
   });
 });

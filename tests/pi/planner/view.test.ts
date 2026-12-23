@@ -69,6 +69,13 @@ describe("buildTables", () => {
     expect(t.setups).toHaveLength(5);
   });
 
+  it("counts the chains whose own price is missing", () => {
+    const noSp2 = marketData(withPrices(PRODUCTS, { ...PRICES, [SP2]: {} }));
+    const t = buildTables(noSp2, [best], best, settings);
+    expect(t.chainsSkippedForPrice).toBe(1);
+    expect(t.chains).toHaveLength(2);
+  });
+
   it("does not blame a price for a setup that does not fit the command centre", () => {
     const novice = character(9, "Novice", { ccLevel: 0 });
     const t = buildTables(market, [novice], novice, settings);
@@ -87,7 +94,7 @@ describe("buildTables", () => {
   });
 
   it("is empty when nobody is selected", () => {
-    expect(buildTables(market, [], null, settings)).toEqual({ setups: [], skippedForPrice: 0, chains: [], owner: null });
+    expect(buildTables(market, [], null, settings)).toEqual({ setups: [], skippedForPrice: 0, chains: [], chainsSkippedForPrice: 0, owner: null });
   });
 });
 
@@ -98,9 +105,10 @@ describe("assumptionText", () => {
     expect(assumptionText(["rate", "lowsecTax"], settings, owner))
       .toBe("Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program).");
   });
-  it("gives the rate at the reset's program length", () => {
+  it("is empty for no assumptions", () => { expect(assumptionText([], settings, owner)).toBe(""); });
+  it("gives the rate at the reset's program length, and what it was scaled from", () => {
     // 1,500 × 0.4074
-    expect(assumptionText(["rate"], { ...settings, resetDays: 14 }, owner)).toBe("Assumes 611 per head per hour (14-day program).");
+    expect(assumptionText(["rate"], { ...settings, resetDays: 14 }, owner)).toBe("Assumes 611 per head per hour (14-day program, scaled from 1,500 at 3 days).");
   });
   it("splits the high-sec tax into its two parts", () => {
     expect(assumptionText(["highsecTax"], settings, owner)).toBe("Assumes 16% high-sec customs tax (10% owner + 6% NPC for Best).");

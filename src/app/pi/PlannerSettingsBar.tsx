@@ -2,6 +2,7 @@
 import { Fragment, useId, useState } from "react";
 import { piPercent } from "../../lib/pi/format.js";
 import { brokerFee, highsecRate, salesTax } from "../../lib/pi/planner/fees.js";
+import { LINK_RESERVE, RATE_REFERENCE_DAYS } from "../../lib/pi/planner/rules.js";
 import { parseSettings, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { ownerOf, sellerOf } from "../../lib/pi/planner/view.js";
 import type { PlannerCharacter } from "../../lib/pi/types.js";
@@ -74,6 +75,30 @@ function Summary({ settings, selected }: { settings: PlannerSettings; selected: 
   );
 }
 
+/** What holds for every figure whatever the settings are. */
+function Notes() {
+  const { power, powerPerBuilding, cpu, cpuPerBuilding } = LINK_RESERVE;
+  return (
+    <div className="pi-field">
+      <span className="yo-label" aria-hidden="true">What every figure assumes</span>
+      <ul className="pi-notes" aria-label="What every figure assumes">
+        <li>
+          Prices are the 5% prices across all of The Forge, not Jita 4-4 alone. Instant buys at the sell price and sells at the
+          buy price; Orders buys at the buy price and sells at the sell price.
+        </li>
+        <li>
+          Each planet keeps back {power} MW plus {powerPerBuilding} MW per building, and {cpu} tf plus {cpuPerBuilding} tf per
+          building, for links. The real need depends on your layout.
+        </li>
+        <li>
+          The extraction rate is the average over a {RATE_REFERENCE_DAYS}-day program. For any other reset it is scaled by an
+          approximate decay curve.
+        </li>
+      </ul>
+    </div>
+  );
+}
+
 /** The planner's settings and, under them, what they come to. */
 export function PlannerSettingsBar({ settings, characters, selected, onChange, onReset }: {
   settings: PlannerSettings;
@@ -123,7 +148,7 @@ export function PlannerSettingsBar({ settings, characters, selected, onChange, o
           </div>
         </div>
         <div className="pi-fields">
-          <NumberField {...field} name="lowsecRate" label="Low-sec extraction rate" unit="per head per hour" assumed />
+          <NumberField {...field} name="lowsecRate" label="Low-sec extraction rate" unit={`per head per hour at a ${RATE_REFERENCE_DAYS}-day program`} assumed />
           <NumberField {...field} name="lowsecTax" label="Low-sec customs tax" unit="%" assumed percent />
           <NumberField {...field} name="highsecOwnerTax" label="High-sec owner tax" unit="%" assumed percent />
         </div>
@@ -140,6 +165,7 @@ export function PlannerSettingsBar({ settings, characters, selected, onChange, o
           ))}
         </div>
       </div>
+      <Notes />
       <div className="pi-settings-foot">
         <Summary settings={settings} selected={selected} />
         <button type="button" className="yo-btn" onClick={() => { setResets(resets + 1); onReset(); }}>Reset to defaults</button>

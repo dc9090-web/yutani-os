@@ -3,8 +3,8 @@ import { useState, type ReactNode, type Ref } from "react";
 import { piMoney } from "../../lib/pi/format.js";
 import type { Assumption } from "../../lib/pi/planner/setups.js";
 
-/** The figures a table can be sorted by. */
-export type Figures<T> = Record<string, (row: T) => number>;
+/** The figures a table can be sorted by. A row without one (null) comes last either way. */
+export type Figures<T> = Record<string, (row: T) => number | null>;
 
 /**
  * A table's rows by one of its figures, highest first until the same header is clicked again, and only
@@ -14,13 +14,17 @@ export function useRanking<T>(rows: T[], figures: Figures<T>, initial: string, t
   const [sort, setSort] = useState({ by: initial, ascending: false });
   const [all, setAll] = useState(false);
   const figure = figures[sort.by]!;
-  const sorted = [...rows].sort((a, b) => (sort.ascending ? figure(a) - figure(b) : figure(b) - figure(a)));
+  const sorted = [...rows].sort((a, b) => {
+    const [x, y] = [figure(a), figure(b)];
+    if (x === null || y === null) return Number(x === null) - Number(y === null);
+    return sort.ascending ? x - y : y - x;
+  });
 
   /** The header cell of one figure. A plain function, not a component, so the button keeps its focus. */
   const header = (by: string, label: string) => {
     const active = sort.by === by;
     return (
-      <th scope="col" className="pi-num" aria-sort={active ? (sort.ascending ? "ascending" : "descending") : undefined}>
+      <th scope="col" role="columnheader" className="pi-num" aria-sort={active ? (sort.ascending ? "ascending" : "descending") : undefined}>
         <button type="button" className="pi-sort" onClick={() => setSort({ by, ascending: active && !sort.ascending })}>
           {label}
           <span className="pi-sort-mark" aria-hidden="true">{active ? (sort.ascending ? "▲" : "▼") : ""}</span>
@@ -34,19 +38,24 @@ export function useRanking<T>(rows: T[], figures: Figures<T>, initial: string, t
   return { shown: all ? sorted : sorted.slice(0, top), header, showAll };
 }
 
-/** ISK, a loss in the "bad" colour, with an asterisk when it rests on the assumed extraction rate. */
-export function Money({ value, assumptions = [] }: { value: number; assumptions?: Assumption[] }) {
+/** The asterisk of a figure that rests on the assumed extraction rate; an empty slot for any other. */
+export function RateMark({ assumptions }: { assumptions: Assumption[] }) {
+  return <span className="pi-asterisk">{assumptions.includes("rate") ? "*" : ""}</span>;
+}
+
+/** ISK, a loss in the "bad" colour, marked when it rests on the assumed extraction rate. */
+export function Money({ value, assumptions }: { value: number; assumptions: Assumption[] }) {
   return (
     <>
       <span className={value < 0 ? "yo-bad" : undefined}>{piMoney(value)}</span>
-      <span className="pi-asterisk">{assumptions.includes("rate") ? "*" : ""}</span>
+      <RateMark assumptions={assumptions} />
     </>
   );
 }
 
 /** A row that opens its panel. The click handler covers the product's button inside it, and so the keyboard. */
 export function RankingRow({ selected, onSelect, children }: { selected: boolean; onSelect: () => void; children: ReactNode }) {
-  return <tr className="pi-row" data-selected={selected || undefined} onClick={onSelect}>{children}</tr>;
+  return <tr role="row" className="pi-row" data-selected={selected || undefined} onClick={onSelect}>{children}</tr>;
 }
 
 export function ProductCell({ typeId, name, selected, opener }: {
@@ -56,13 +65,18 @@ export function ProductCell({ typeId, name, selected, opener }: {
   opener: Ref<HTMLButtonElement>;
 }) {
   return (
-    <td className="pi-product">
+    <td role="cell" className="pi-product">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`https://images.evetech.net/types/${typeId}/icon?size=32`} alt="" className="yo-tile pi-icon" loading="lazy" />
       {/* No handler of its own: the click reaches the row. */}
       <button type="button" ref={selected ? opener : undefined} className="pi-row-button" aria-pressed={selected}>{name}</button>
     </td>
   );
+}
+
+/** "2 setups left out: a price is missing", or nothing. */
+export function LeftOut({ count, noun }: { count: number; noun: string }) {
+  return count === 0 ? null : <p>{`${count} ${noun}${count === 1 ? "" : "s"} left out: a price is missing`}</p>;
 }
 
 /** What the figures rest on, what was left out, and the "show all" control. */

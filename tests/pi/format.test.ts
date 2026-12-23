@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { piCellPrice, piMoney, piMoneySum, piPercent, piUnits } from "../../src/lib/pi/format.js";
+import { piCellPrice, piMoney, piMoneySum, piPercent, piSignedPercent, piUnits } from "../../src/lib/pi/format.js";
 
 describe("piCellPrice", () => {
   it.each([
@@ -47,5 +47,11 @@ describe("piMoneySum", () => {
 describe("piPercent", () => {
   it.each([[0.1, "10%"], [0.03375, "3.375%"], [0.07, "7%"], [0, "0%"]])("shows %s as %s", (value, text) => {
     expect(piPercent(value)).toBe(text);
+  });
+});
+
+describe("piSignedPercent", () => {
+  it.each([[0.17, "17.0%"], [-0.505, "−50.5%"], [-0.0001, "0.0%"], [0, "0.0%"]])("shows %s as %s", (value, text) => {
+    expect(piSignedPercent(value)).toBe(text);
   });
 });

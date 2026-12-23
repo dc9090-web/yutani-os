@@ -623,11 +623,12 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-character input { width: 16px; height: 16px; margin: 0; accent-color: var(--yo-accent); color-scheme: dark; }
 .pi-settings-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding-top: 16px; border-top: 1px solid var(--yo-border); }
 .pi-summary { margin: 0; }
+.pi-notes { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.6; color: var(--yo-text-muted); }
 /* The Planner tab: tables */
 .pi-ranking { overflow-x: auto; }
 .pi-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.pi-table th { padding: 0 12px 10px; border-bottom: 1px solid var(--yo-border); font: 500 11px/1.4 var(--yo-font-ui); letter-spacing: 0.1em; text-transform: uppercase; text-align: left; color: var(--yo-text-label); white-space: nowrap; }
-.pi-table td { height: 40px; padding: 4px 12px; border-bottom: 1px solid var(--yo-border-row); }
+.pi-table th { padding: 0 8px 10px; border-bottom: 1px solid var(--yo-border); font: 500 11px/1.4 var(--yo-font-ui); letter-spacing: 0.1em; text-transform: uppercase; text-align: left; color: var(--yo-text-label); white-space: nowrap; }
+.pi-table td { height: 40px; padding: 4px 8px; border-bottom: 1px solid var(--yo-border-row); }
 .pi-table .pi-num { text-align: right; }
 .pi-table td.pi-num { font-family: var(--yo-font-mono); font-size: 12.5px; color: var(--yo-text-muted); white-space: nowrap; }
 .pi-table td.pi-main { font-size: 13px; color: var(--yo-text); }
@@ -641,13 +642,15 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-row[data-selected] { background: var(--yo-surface-control); box-shadow: inset 2px 0 var(--yo-accent); }
 .pi-product .pi-icon { display: inline-block; margin-right: 10px; vertical-align: middle; }
 .pi-row-button { padding: 4px 0; border: 0; background: transparent; color: var(--yo-text); font: inherit; text-align: left; vertical-align: middle; cursor: pointer; }
+.pi-only { display: block; font-size: 12px; color: var(--yo-text-label); }
 .pi-kind, .pi-from { color: var(--yo-text-muted); }
 .pi-ranking-foot { align-items: center; }
 .pi-foot p { margin: 0; }
 .pi-stages { margin: 0; padding: 0; list-style: none; }
 @media (min-width: 761px) {
   /* Room for the header's mark, as the asterisk leaves in a money column. */
-  .pi-table td.pi-num:not(:has(.pi-asterisk)) { padding-right: 26px; }
+  .pi-table td.pi-num:not(:has(.pi-asterisk)) { padding-right: 22px; }
+  .pi-product { white-space: nowrap; }
 }
 @media (min-width: 900px) {
   .pi-ranking:has(~ .pi-panel) .pi-row-button { scroll-margin-bottom: 380px; }
@@ -669,8 +672,9 @@ a:not([class]):hover { color: var(--yo-text); }
   .pi-row::after { content: ""; order: 2; flex-basis: 100%; }
   .pi-table .pi-main { order: 2; }
   .pi-table .pi-kind { order: 3; font-size: 12.5px; }
-  .pi-table .pi-from { order: 4; flex: 1 1 50%; font-size: 12.5px; }
+  .pi-table .pi-from { order: 4; flex: 1 1 70%; font-size: 12.5px; }
   .pi-table .pi-num:not(.pi-main) { order: 5; font-size: 12px; }
+  .pi-table .pi-num.pi-haul { order: 6; }
   .pi-table td.pi-num:not(.pi-main)[data-label]::before { content: attr(data-label) " "; font-family: var(--yo-font-ui); color: var(--yo-text-label); }
   .pi-num:not(.pi-main) .pi-asterisk { width: auto; }
 }

@@ -45,6 +45,8 @@ export function PiPlanner({ market, characters }: { market: PiMarketData; charac
   const change = (next: PlannerSettings) => {
     setSettings(next);
     store(SETTINGS_KEY, JSON.stringify(next));
+    // With nobody left there are no rows; the panel must not come back with the next character.
+    if (selectedCharacters(characters, next).length === 0) select(null);
   };
   const reset = () => {
     setSettings(DEFAULT_SETTINGS);
@@ -52,7 +54,7 @@ export function PiPlanner({ market, characters }: { market: PiMarketData; charac
   };
 
   const { planetTypes } = market;
-  const { setups, skippedForPrice, chains, owner } = tables;
+  const { setups, skippedForPrice, chains, chainsSkippedForPrice, owner } = tables;
   const setupId = open !== null && "setup" in open ? open.setup : null;
   const chainId = open !== null && "chain" in open ? open.chain : null;
   const setup = setups.find((s) => s.spec.id === setupId);
@@ -69,13 +71,16 @@ export function PiPlanner({ market, characters }: { market: PiMarketData; charac
             selectedId={setupId} opener={opener} onSelect={(id) => select(id === setupId ? null : { setup: id })}
           />
           <ChainsTable
-            chains={chains} index={index}
+            chains={chains} skippedForPrice={chainsSkippedForPrice} index={index}
             selectedId={chainId} opener={opener} onSelect={(id) => select(id === chainId ? null : { chain: id })}
           />
         </>
       )}
       {setup === undefined ? null : (
-        <SetupPanel setup={setup} index={index} planetTypes={planetTypes} assumes={assumes(setup.assumptions)} onClose={close} />
+        <SetupPanel
+          setup={setup} index={index} planetTypes={planetTypes} selling={settings.selling}
+          assumes={assumes(setup.assumptions)} onClose={close}
+        />
       )}
       {chain === undefined ? null : (
         <ChainPanel chain={chain} index={index} planetTypes={planetTypes} assumes={assumes(chain.assumptions)} onClose={close} />

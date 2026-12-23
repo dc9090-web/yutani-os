@@ -82,13 +82,13 @@ export function rawsOn(data: PiMarketData, planetTypeId: number): Set<number> {
 }
 
 /** What one unit sells for in this selling mode, or null when that price is missing. */
-export function sellPrice(product: PiProduct, eco: Economics): number | null {
+export function sellPrice(product: PiProduct, eco: Pick<Economics, "selling">): number | null {
   const price = product.price;
   return (eco.selling === "instant" ? price?.buyPercentile : price?.sellPercentile) ?? null;
 }
 
 /** What one unit costs to buy in this selling mode, or null when that price is missing. */
-function buyPrice(product: PiProduct, eco: Economics): number | null {
+export function buyPrice(product: PiProduct, eco: Pick<Economics, "selling">): number | null {
   const price = product.price;
   return (eco.selling === "instant" ? price?.sellPercentile : price?.buyPercentile) ?? null;
 }

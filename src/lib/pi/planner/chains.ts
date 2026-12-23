@@ -146,24 +146,29 @@ function stagesOf(final: Source, unitsPerDay: number): ChainStage[] {
 
 /**
  * One row per refined, specialized or advanced product whose chain can be completed and whose own
- * price is known, by profit per planet, best first. `extractEco` applies to extraction stages and
- * `factoryEco` to factory stages; the sale uses the economics of the final planet's kind.
+ * price is known, by profit per planet, best first, and how many could be made but have no price.
+ * `extractEco` applies to extraction stages and `factoryEco` to factory stages; the sale uses the
+ * economics of the final planet's kind.
  */
-export function evaluateChains(
+export function rankChains(
   index: ProductIndex,
   data: PiMarketData,
   extractEco: Economics,
   factoryEco: Economics,
-): ChainResult[] {
+): { chains: ChainResult[]; skippedForPrice: number } {
   const sourceOf = sourceFinder(index, data, extractEco, factoryEco);
   const results: ChainResult[] = [];
+  let skippedForPrice = 0;
   for (const product of data.products) {
     if (product.tier < 2) continue;
     const source = sourceOf(product.typeId);
     if (!source) continue;
     const eco = source.via === "factory" ? factoryEco : extractEco;
     const price = sellPrice(product, eco);
-    if (price === null) continue;
+    if (price === null) {
+      skippedForPrice++;
+      continue;
+    }
 
     const unitsPerDay = source.outputPerDay;
     const planets = unitsPerDay * source.planets;
@@ -188,5 +193,11 @@ export function evaluateChains(
       assumptions: ASSUMPTION_ORDER.filter((a) => assumed.has(a)),
     });
   }
-  return results.sort((a, b) => b.profitPerPlanet - a.profitPerPlanet);
+  results.sort((a, b) => b.profitPerPlanet - a.profitPerPlanet);
+  return { chains: results, skippedForPrice };
+}
+
+/** Only the rows of `rankChains`. */
+export function evaluateChains(...args: Parameters<typeof rankChains>): ChainResult[] {
+  return rankChains(...args).chains;
 }

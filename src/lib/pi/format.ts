@@ -86,3 +86,9 @@ export function piMoneySum(start: number, deductions: number[]): { start: string
 export function piPercent(fraction: number): string {
   return `${Number((fraction * 100).toFixed(3))}%`;
 }
+
+/** A share that may be negative, always with one decimal: "17.0%", "−50.5%". */
+export function piSignedPercent(fraction: number): string {
+  const figure = (Math.abs(fraction) * 100).toFixed(1);
+  return `${fraction < 0 && figure !== "0.0" ? "−" : ""}${figure}%`;
+}

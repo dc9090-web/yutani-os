@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { PiPlanner } from "../../src/app/pi/PiPlanner.js";
+import { SetupPanel } from "../../src/app/pi/SetupPanel.js";
+import { indexProducts } from "../../src/lib/pi/planner/fit.js";
+import { DEFAULT_SETTINGS } from "../../src/lib/pi/planner/settings.js";
+import { buildTables } from "../../src/lib/pi/planner/view.js";
 import type { PiPrice, PlannerCharacter } from "../../src/lib/pi/types.js";
 import { marketData, PA, PB, PC, PRODUCTS, SP2, withPrices, XAB, XAC } from "../pi/planner/fixtures.js";
 
@@ -80,7 +84,7 @@ describe("PiPlanner", () => {
     fireEvent.click(within(setups()).getByRole("button", { name: "Setup cost" }));
     expect(header("Setup cost")).toHaveAttribute("aria-sort", "descending");
     expect(header("Profit per day")).not.toHaveAttribute("aria-sort");
-    const costs = () => bodyRows(setups()).map((r) => millions(r.querySelector('[data-label="Setup cost"]')!.textContent!));
+    const costs = () => bodyRows(setups()).map((r) => millions(r.querySelector('[data-label="Setup cost"]')!.textContent!.replace("*", "")));
     const down = costs();
     expect(down).toEqual([...down].sort((a, b) => b - a));
     fireEvent.click(within(setups()).getByRole("button", { name: "Setup cost" }));
@@ -88,10 +92,99 @@ describe("PiPlanner", () => {
     expect(costs()).toEqual([...down].sort((a, b) => a - b));
   });
 
+  /** Three more planet types yielding everything: 23 setups. */
+  const crowded = (data = market) => ({
+    ...data,
+    planetTypes: [...data.planetTypes, ...[201, 202, 203].map((typeId) => ({ typeId, name: `Planet ${typeId}` }))],
+    products: data.products.map((p) => (p.planetTypeIds.length ? { ...p, planetTypeIds: [...p.planetTypeIds, 201, 202, 203] } : p)),
+  });
+
+  it("sorts all setups, not just the 15 on show", () => {
+    // Inputs this dear make the four factories, the only setups costing 13.29M, the last by profit.
+    const dear = { sellPercentile: 2_000, buyPercentile: 400 };
+    show(crowded(priced({ [PA]: dear, [PB]: dear, [PC]: dear, [XAB]: { sellPercentile: 20_000, buyPercentile: 11_000 }, [XAC]: { sellPercentile: 20_000, buyPercentile: 10_000 } })));
+    const text = () => bodyRows(setups()).map((r) => r.textContent!);
+    expect(text()).toHaveLength(15);
+    expect(text().some((t) => t.includes("Factory"))).toBe(false);
+    fireEvent.click(within(setups()).getByRole("button", { name: "Setup cost" }));
+    expect(text()).toHaveLength(15);
+    expect(text()[0]).toMatch(/^Factory.*13\.29M$/);
+  });
+
+  it("shows the stock a factory needs and the margin, and sorts by them", () => {
+    show();
+    const cell = (row: HTMLElement, label: string) => row.querySelector(`[data-label="${label}"]`)!.textContent;
+    const [first] = bodyRows(setups());
+    expect(cell(first!, "Stock")).toBe("57.02M");
+    // 4,933,500 of 29,040,000
+    expect(cell(first!, "Margin")).toBe("17.0%");
+    const extraction = bodyRows(setups()).find((r) => /Extract.*Processed A/.test(r.textContent!))!;
+    expect(cell(extraction, "Stock")).toBe("—");
+    expect(cell(extraction, "Margin")).toBe("86.6%");
+
+    fireEvent.click(within(setups()).getByRole("button", { name: "Stock needed" }));
+    expect(cell(bodyRows(setups())[0]!, "Stock")).toBe("359.57M");
+    fireEvent.click(within(setups()).getByRole("button", { name: "Margin" }));
+    expect(cell(bodyRows(setups())[0]!, "Margin")).toBe("90.1%");
+    expect(cell(bodyRows(setups()).at(-1)!, "Margin")).toBe("−50.5%");
+  });
+
+  it("marks what rests on the assumed rate beside the money", () => {
+    show();
+    const extraction = bodyRows(setups()).find((r) => /Extract.*Processed A/.test(r.textContent!))!;
+    expect(extraction.querySelector(".pi-haul")).toHaveTextContent(/m³ out\*$/);
+    expect(bodyRows(setups())[0]!.querySelector(".pi-haul")).toHaveTextContent(/m³ out$/);
+  });
+
+  it("says which planets can hold an advanced factory", () => {
+    const products = market.products.map((p) => (p.typeId === SP2 ? { ...p, tier: 4 as const, recipe: { ...p.recipe!, inputs: [{ typeId: XAB, quantity: 6 }] } } : p));
+    show({ ...market, products });
+    const row = bodyRows(setups()).find((r) => r.textContent!.includes("Specialized"))!;
+    expect(row.querySelector(".pi-from")).toHaveTextContent("specialized → advanced Barren or Temperate planet");
+    expect(bodyRows(setups()).filter((r) => r.textContent!.includes("Barren or Temperate"))).toHaveLength(1);
+  });
+
+  it("spells out the price basis, the link allowance and the program length", () => {
+    show();
+    const notes = screen.getByRole("list", { name: "What every figure assumes" });
+    expect(notes).toHaveTextContent("5% prices across all of The Forge");
+    expect(notes).toHaveTextContent("Instant buys at the sell price and sells at the buy price; Orders buys at the buy price and sells at the sell price");
+    expect(notes).toHaveTextContent("500 MW plus 15 MW per building, and 400 tf plus 20 tf per building");
+    expect(notes).toHaveTextContent("3-day program");
+    expect(screen.getByLabelText(/^Low-sec extraction rate/)).toHaveAccessibleDescription("per head per hour at a 3-day program");
+  });
+
+  it("prices the panel from the other side of the book for orders, and says when the rate was scaled", () => {
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: "Orders" }));
+    fireEvent.click(bodyRows(setups())[0]!);
+    expect(panel()).toHaveTextContent("21,120 Processed A at 400.00 ISK");
+    expect(panel()).toHaveTextContent("2,640 Refined AB at 11,700.00 ISK");
+    fireEvent.change(screen.getByLabelText("Reset every"), { target: { value: "14" } });
+    fireEvent.click(bodyRows(setups()).find((r) => /Extract.*Processed A/.test(r.textContent!))!);
+    expect(panel()).toHaveTextContent("611 per head per hour (14-day program, scaled from 1,500 at 3 days)");
+  });
+
+  it("has no assumptions sentence in the panel when there is nothing assumed", () => {
+    const setup = buildTables(market, [characters[0]!], characters[0]!, DEFAULT_SETTINGS).setups[0]!;
+    const { container } = render(
+      <SetupPanel setup={setup} index={indexProducts(market.products)} planetTypes={market.planetTypes} selling="instant" assumes="" onClose={() => {}} />,
+    );
+    expect(container.querySelector(".yo-muted")).toBeNull();
+  });
+
+  it("gives the tables explicit roles, which the phone layout would otherwise drop", () => {
+    show();
+    for (const table of [setups(), chains()]) {
+      expect(table).toHaveAttribute("role", "table");
+      for (const [tag, role] of [["thead", "rowgroup"], ["tbody", "rowgroup"], ["tr", "row"], ["th", "columnheader"], ["td", "cell"]]) {
+        for (const el of table.querySelectorAll(tag!)) expect(el).toHaveAttribute("role", role);
+      }
+    }
+  });
+
   it("shows 15 setups until asked for all", () => {
-    const many = { ...market, planetTypes: [...market.planetTypes, ...[201, 202, 203].map((typeId) => ({ typeId, name: `Planet ${typeId}` }))] };
-    many.products = many.products.map((p) => (p.planetTypeIds.length ? { ...p, planetTypeIds: [...p.planetTypeIds, 201, 202, 203] } : p));
-    show(many);
+    show(crowded());
     expect(bodyRows(setups())).toHaveLength(15);
     fireEvent.click(screen.getByRole("button", { name: "Show all 23" }));
     expect(bodyRows(setups())).toHaveLength(23);
@@ -102,8 +195,8 @@ describe("PiPlanner", () => {
     fireEvent.click(bodyRows(setups())[0]!);
     expect(panel()).toHaveTextContent("Factory: Refined AB (processed → refined)");
     expect(panel()).toHaveTextContent("22 Advanced Industry Facilities, 1 launchpad, 2 storage · setup 13.29M ISK");
-    expect(panel()).toHaveTextContent("In per day: 21,120 Processed A, 21,120 Processed B");
-    expect(panel()).toHaveTextContent("Out per day: 2,640 Refined AB");
+    expect(panel()).toHaveTextContent("In per day: 21,120 Processed A at 450.00 ISK, 21,120 Processed B at 450.00 ISK");
+    expect(panel()).toHaveTextContent("Out per day: 2,640 Refined AB at 11,000.00 ISK");
     expect(panel()).toHaveTextContent("Revenue 29.04M − inputs 19.01M − import tax 1.27M − export tax 2.85M − fees 0.98M = 4.93M per day");
     expect(panel()).toHaveTextContent("Hauling per reset: 24,077 m³ in · 5,940 m³ out");
     expect(panel()).toHaveTextContent("Working capital: 57.02M ISK");
@@ -169,7 +262,7 @@ describe("PiPlanner", () => {
     const rows = bodyRows(chains());
     expect(rows).toHaveLength(3);
     const row = rows.find((r) => r.textContent!.includes("Refined AC"))!;
-    expect(row.querySelector('[data-label="Planets"]')!.textContent).toMatch(/^\d+\.\d$/);
+    expect(row.querySelector('[data-label="Planets"]')!.textContent).toMatch(/^\d+\.\d\*$/);
     fireEvent.click(row);
     expect(panel()).toHaveTextContent("Make it all yourself: Refined AC");
     const stages = within(panel()!).getAllByRole("listitem").map((li) => li.textContent);
@@ -189,6 +282,17 @@ describe("PiPlanner", () => {
     expect(screen.getByText("Select at least one character to rank setups.")).toBeInTheDocument();
     expect(screen.queryAllByRole("table")).toHaveLength(0);
     expect(stored().characterIds).toEqual([]);
+  });
+
+  it("closes the panel for good when nobody is left", () => {
+    show();
+    fireEvent.click(bodyRows(setups())[0]!);
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Alice/ }));
+    expect(panel()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Bob/ }));
+    expect(panel()).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Alice/ }));
+    expect(panel()).toBeNull();
   });
 
   it("changes the seller", () => {
@@ -246,6 +350,7 @@ describe("PiPlanner", () => {
   it("counts the setups left out for a missing price", () => {
     const { unmount } = show(priced({ [SP2]: {} }));
     expect(screen.getByText("2 setups left out: a price is missing")).toBeInTheDocument();
+    expect(screen.getByText("1 product left out: a price is missing")).toBeInTheDocument();
     unmount();
     // Only selling Refined AC needs its buy price; Specialized costs its sell price.
     show(priced({ [XAC]: { sellPercentile: 11_000 } }));

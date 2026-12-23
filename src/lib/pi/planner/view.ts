@@ -2,9 +2,10 @@
 import { grouped } from "../../view/format.js";
 import { piPercent } from "../format.js";
 import type { PiMarketData, PiPrice, PlannerCharacter } from "../types.js";
-import { evaluateChains, type ChainResult } from "./chains.js";
+import { rankChains, type ChainResult } from "./chains.js";
 import { brokerFee, highsecRate, programFactor, salesTax } from "./fees.js";
 import { indexProducts } from "./fit.js";
+import { RATE_REFERENCE_DAYS } from "./rules.js";
 import type { PlannerSettings } from "./settings.js";
 import { economicsFor, evaluateSetup, listSetups, type Assumption, type SetupResult } from "./setups.js";
 
@@ -38,6 +39,8 @@ export interface PlannerTables {
   skippedForPrice: number;
   /** By profit per planet, best first. */
   chains: ChainResult[];
+  /** Products that could be made this way but whose own price is missing. */
+  chainsSkippedForPrice: number;
   /** The tables show this character's planets: the best case among the selected. */
   owner: PlannerCharacter | null;
 }
@@ -55,7 +58,7 @@ export function buildTables(
   settings: PlannerSettings,
 ): PlannerTables {
   const owner = ownerOf(selected);
-  if (owner === null || seller === null) return { setups: [], skippedForPrice: 0, chains: [], owner: null };
+  if (owner === null || seller === null) return { setups: [], skippedForPrice: 0, chains: [], chainsSkippedForPrice: 0, owner: null };
 
   const index = indexProducts(market.products);
   const fullyPriced = indexProducts(market.products.map((p) => ({ ...p, price: ANY_PRICE })));
@@ -72,17 +75,21 @@ export function buildTables(
     else if (evaluateSetup(spec, fullyPriced, market, eco[spec.kind])) skippedForPrice++;
   }
   setups.sort((a, b) => b.profit - a.profit);
-  return { setups, skippedForPrice, chains: evaluateChains(index, market, eco.extract, eco.factory), owner };
+  const ranked = rankChains(index, market, eco.extract, eco.factory);
+  return { setups, skippedForPrice, chains: ranked.chains, chainsSkippedForPrice: ranked.skippedForPrice, owner };
 }
 
 const ASSUMPTION_ORDER: readonly Assumption[] = ["lowsecTax", "rate", "highsecTax"];
 
-/** "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)." */
+/** "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)." Empty for no assumptions. */
 export function assumptionText(assumptions: Assumption[], settings: PlannerSettings, owner: PlannerCharacter): string {
   const { resetDays, lowsecRate, lowsecTax, highsecOwnerTax } = settings;
   const words: Record<Assumption, () => string> = {
     lowsecTax: () => `${piPercent(lowsecTax)} low-sec customs tax`,
-    rate: () => `${grouped(Math.round(lowsecRate * programFactor(resetDays)))} per head per hour (${resetDays}-day program)`,
+    rate: () => {
+      const scaled = resetDays === RATE_REFERENCE_DAYS ? "" : `, scaled from ${grouped(lowsecRate)} at ${RATE_REFERENCE_DAYS} days`;
+      return `${grouped(Math.round(lowsecRate * programFactor(resetDays)))} per head per hour (${resetDays}-day program${scaled})`;
+    },
     highsecTax: () => {
       const npc = highsecRate(owner.customsCodeExpertise, 0);
       const total = highsecRate(owner.customsCodeExpertise, highsecOwnerTax);
@@ -91,5 +98,6 @@ export function assumptionText(assumptions: Assumption[], settings: PlannerSetti
   };
   const parts = ASSUMPTION_ORDER.filter((a) => assumptions.includes(a)).map((a) => words[a]());
   const last = parts.pop();
+  if (last === undefined) return "";
   return `Assumes ${parts.length === 0 ? last : `${parts.join(", ")} and ${last}`}.`;
 }

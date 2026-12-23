@@ -3,9 +3,10 @@ import { piMoney, piMoneySum } from "../../lib/pi/format.js";
 import type { ChainResult, ChainStage } from "../../lib/pi/planner/chains.js";
 import type { Fit, ProductIndex } from "../../lib/pi/planner/fit.js";
 import { HIGHTECH_PLANET_NAMES } from "../../lib/pi/planner/rules.js";
-import type { SetupResult } from "../../lib/pi/planner/setups.js";
-import type { PiPlanetType } from "../../lib/pi/types.js";
-import { grouped } from "../../lib/view/format.js";
+import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
+import { buyPrice, sellPrice, type SetupResult } from "../../lib/pi/planner/setups.js";
+import type { PiPlanetType, PiProduct } from "../../lib/pi/types.js";
+import { grouped, isk } from "../../lib/view/format.js";
 import { PanelShell } from "./PanelShell.js";
 import { haulText, KIND_LABEL, nameOf, planetName, setupFrom } from "./words.js";
 
@@ -36,12 +37,31 @@ function Arithmetic({ revenue, less }: { revenue: number; less: [label: string, 
   return <p className="yo-mono">{`Revenue ${sum.start}${parts.join("")} = ${sum.total} per day`}</p>;
 }
 
+/** "2,640 Refined AB at 11,000.00 ISK": units per day and the price of one. */
+function Priced({ typeId, perDay, index, price }: {
+  typeId: number;
+  perDay: number;
+  index: ProductIndex;
+  price: (product: PiProduct) => number | null;
+}) {
+  const product = index.get(typeId);
+  const each = product ? price(product) : null;
+  return (
+    <>
+      <span className="yo-mono">{units(perDay)}</span> {nameOf(index, typeId)}
+      {each === null ? null : <> at <span className="yo-mono">{isk(each)}</span></>}
+    </>
+  );
+}
+
 /** One planet's buildings, goods and money. */
-export function SetupPanel({ setup, index, planetTypes, assumes, onClose }: {
+export function SetupPanel({ setup, index, planetTypes, selling, assumes, onClose }: {
   setup: SetupResult;
   index: ProductIndex;
   planetTypes: PiPlanetType[];
-  /** The assumptions in words. */
+  /** Which side of the book the prices come from. */
+  selling: PlannerSettings["selling"];
+  /** The assumptions in words; empty for none. */
   assumes: string;
   onClose: () => void;
 }) {
@@ -61,14 +81,14 @@ export function SetupPanel({ setup, index, planetTypes, assumes, onClose }: {
         {spec.needsHightechPlanet ? <p>Needs a {HIGHTECH_PLANET_NAMES.join(" or ")} planet.</p> : null}
         {factory ? (
           <p>In per day: {inputsPerDay.map((i, n) => (
-            <span key={i.typeId}>{n === 0 ? "" : ", "}<span className="yo-mono">{units(i.units)}</span> {nameOf(index, i.typeId)}</span>
+            <span key={i.typeId}>{n === 0 ? "" : ", "}<Priced typeId={i.typeId} perDay={i.units} index={index} price={(p) => buyPrice(p, { selling })} /></span>
           ))}</p>
         ) : null}
-        <p>Out per day: <span className="yo-mono">{units(setup.outputPerDay)}</span> {name}</p>
+        <p>Out per day: <Priced typeId={spec.productId} perDay={setup.outputPerDay} index={index} price={(p) => sellPrice(p, { selling })} /></p>
         <Arithmetic revenue={setup.revenue} less={less} />
         <p>Hauling per reset: <span className="yo-mono">{haulText(setup)}</span></p>
         {factory ? <p>Working capital: <span className="yo-mono">{piMoney(setup.workingCapital)} ISK</span> for one reset&apos;s inputs</p> : null}
-        <p className="yo-muted">{assumes}</p>
+        {assumes === "" ? null : <p className="yo-muted">{assumes}</p>}
       </div>
     </PanelShell>
   );
@@ -105,7 +125,7 @@ export function ChainPanel({ chain, index, planetTypes, assumes, onClose }: {
           <span className="yo-mono">{piMoney(chain.profit)}</span> over <span className="yo-mono">{chain.planets.toFixed(1)}</span> planets
           {" = "}<span className="yo-mono">{piMoney(chain.profitPerPlanet)}</span> per planet per day
         </p>
-        <p className="yo-muted">{assumes}</p>
+        {assumes === "" ? null : <p className="yo-muted">{assumes}</p>}
       </div>
     </PanelShell>
   );
