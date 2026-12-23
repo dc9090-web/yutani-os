@@ -1,6 +1,6 @@
 // A small hand-built product tree for the planner tests, with the game's real recipe ratios.
 import type { PiTier } from "../../../src/lib/pi/groups.js";
-import type { PiPrice, PiProduct, PiRecipe } from "../../../src/lib/pi/types.js";
+import type { PiMarketData, PiPrice, PiProduct, PiRecipe } from "../../../src/lib/pi/types.js";
 
 export const RA = 11;
 export const RB = 12;
@@ -64,4 +64,16 @@ export function withPrices(
     const price = prices[p.typeId];
     return price ? { ...p, price: { ...NO_PRICE, ...price } } : p;
   });
+}
+
+/** `products` with the two planet types. */
+export function marketData(products: PiProduct[]): PiMarketData {
+  return {
+    products,
+    planetTypes: [
+      { typeId: PLANET_AB, name: "Barren" },
+      { typeId: PLANET_C, name: "Gas" },
+    ],
+    pricesAsOf: null,
+  };
 }
