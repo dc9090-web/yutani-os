@@ -4,9 +4,13 @@
 // Slots, planets in use and the units traded so far live in a `Draft`. They only ever fill up, so a
 // setup that did not fit once never fits later: one pass over the candidates, repeating each while
 // it fits, is the same as looking for the best that fits before every slot.
+//
+// With nothing bought, whole chains are placed first (plan-own.ts) and single extraction setups fill
+// what is left.
 import type { PiMarketData, PiProduct, PiSystem, PlannerCharacter } from "../types.js";
 import type { ProductIndex } from "./fit.js";
 import type { ObservationIndex } from "./observations.js";
+import { placeChains, type PlacedPlanet } from "./plan-own.js";
 import type { PlannerSettings } from "./settings.js";
 import {
   buyPrice,
@@ -15,6 +19,7 @@ import {
   listSetups,
   sellPrice,
   type Assumption,
+  type SetupKind,
   type SetupResult,
   type SetupSpec,
 } from "./setups.js";
@@ -34,7 +39,8 @@ export interface PlanSlot {
 export type PlanWarning =
   | { kind: "shareCap"; productId: number; side: "sold" | "bought" }
   | { kind: "noBook"; productId: number }
-  /** Setups left out because a price is missing; extraction only for planet types on offer. */
+  /** Setups left out because a price is missing; extraction only for planet types on offer. With
+   *  nothing bought: extraction setups, and products whose chain could be completed. */
   | { kind: "missingPrice"; count: number }
   /** `unusedSlots`: free when the last usable planet was taken. Factories may have filled them since. */
   | { kind: "extractionFull"; unusedSlots: number }
@@ -76,7 +82,7 @@ export interface PlanInput {
 type Side = "sold" | "bought";
 
 /** Units of one product a placement sells or buys in one reset. */
-interface Trade {
+export interface Trade {
   productId: number;
   side: Side;
   units: number;
@@ -85,7 +91,7 @@ interface Trade {
 /** Why the share cap refuses a trade. */
 type Refusal = Extract<PlanWarning, { kind: "shareCap" | "noBook" }>;
 
-interface Seat {
+export interface Seat {
   character: PlannerCharacter;
   slots: PlanSlot[];
 }
@@ -113,10 +119,13 @@ export function capUnits(product: PiProduct, settings: PlannerSettings, side: Si
 }
 
 /** What is filled so far: slots, planets, and units traded per product. */
-class Draft {
+export class Draft {
   readonly seats: Seat[];
   private readonly planets = new Set<number>();
   private readonly traded: Record<Side, Map<number, number>> = { sold: new Map(), bought: new Map() };
+
+  private readonly refused = new Map<string, Refusal>();
+  private readonly refusedSeats = new Set<Seat>();
 
   constructor(private readonly input: PlanInput) {
     this.seats = input.characters
@@ -153,6 +162,24 @@ class Draft {
     for (const { productId, side, units } of trades) {
       this.traded[side].set(productId, (this.traded[side].get(productId) ?? 0) + units);
     }
+  }
+
+  /** Notes that the share cap kept a profitable setup from these characters. */
+  refuse(against: Refusal[], seats: Seat[]): void {
+    for (const r of against) {
+      this.refused.set(r.kind === "noBook" ? `${r.productId}` : `${r.productId}:${r.side}`, r);
+    }
+    for (const seat of seats) this.refusedSeats.add(seat);
+  }
+
+  /** Every product the cap refused something for, first refused first. */
+  allRefusals(): Refusal[] {
+    return [...this.refused.values()];
+  }
+
+  /** Whether a character with an empty slot was refused a profitable setup. */
+  emptyForCap(): boolean {
+    return [...this.refusedSeats].some((seat) => this.free(seat) > 0);
   }
 
   /** Products the plan both sells and buys, by type id. */
@@ -207,14 +234,18 @@ function factoryCandidates(input: PlanInput, seats: Seat[]): Candidate[] {
   });
 }
 
-/** Each extraction setup on each planet of the chosen systems, for each character. */
-function extractionCandidates(input: PlanInput, seats: Seat[]): Candidate[] {
-  const { data, index, settings, seller, obs, systems } = input;
-  const planets = systems.flatMap((system) =>
+/** The chosen systems' planets: systems in order, then planet index. */
+function planetsOf(systems: PiSystem[]): PlacedPlanet[] {
+  return systems.flatMap((system) =>
     [...system.planets]
       .sort((a, b) => a.index - b.index || a.id - b.id)
       .map((planet) => ({ planet, place: { systemId: system.id, planetId: planet.id } })),
   );
+}
+
+/** Each extraction setup on each planet, for each character. */
+function extractionCandidates(input: PlanInput, seats: Seat[], planets: PlacedPlanet[]): Candidate[] {
+  const { data, index, settings, seller, obs } = input;
   // Of the owner's skills, only the command center level matters to low-sec extraction.
   const candidatesAt = memo((ccLevel: number) => {
     const owner = seats.find((seat) => seat.character.ccLevel === ccLevel)!.character;
@@ -240,28 +271,24 @@ function ranOutOfPlanets(draft: Draft, extraction: Candidate[]): boolean {
   return wanted;
 }
 
-interface Assignment {
-  refusals: Refusal[];
-  /** Characters who were refused a profitable setup by the share cap. */
-  refused: Set<Seat>;
-  extractionFull: { unusedSlots: number } | null;
-}
+type ExtractionFull = Extract<PlanWarning, { kind: "extractionFull" }>;
 
-/** Fills the draft's free slots with the best single setups that fit. */
-function assignSetups(draft: Draft, candidates: Candidate[]): Assignment {
+/** Fills the draft's free slots with the best single setups that fit. Returns the warning when
+ *  extraction ran out of planets. */
+function assignSetups(draft: Draft, candidates: Candidate[]): ExtractionFull | null {
   const profitable = candidates.filter((c) => c.result.profit > 0).sort(byPreference);
   const extraction = profitable.filter((c) => c.place !== null);
-  const refusals = new Map<string, Refusal>();
-  const refused = new Set<Seat>();
-  let extractionFull: Assignment["extractionFull"] = null;
+  const checkPlanets = (): ExtractionFull | null =>
+    ranOutOfPlanets(draft, extraction) ? { kind: "extractionFull", unusedSlots: draft.freeSlots() } : null;
+  // Chains may have taken every planet already.
+  let extractionFull = checkPlanets();
 
   for (const { seat, result, place, trades } of profitable) {
     // A factory setup repeats until something stops it; an extraction setup stops at its own planet.
     while (draft.free(seat) > 0 && !draft.isTaken(place)) {
       const against = draft.refusals(trades);
       if (against.length > 0) {
-        refused.add(seat);
-        for (const r of against) refusals.set(r.kind === "noBook" ? `${r.productId}` : `${r.productId}:${r.side}`, r);
+        draft.refuse(against, [seat]);
         break;
       }
       draft.place(
@@ -269,12 +296,10 @@ function assignSetups(draft: Draft, candidates: Candidate[]): Assignment {
         { characterId: seat.character.id, result, place, chainProductId: null, profit: result.profit },
         trades,
       );
-      if (extractionFull === null && ranOutOfPlanets(draft, extraction)) {
-        extractionFull = { unusedSlots: draft.freeSlots() };
-      }
+      extractionFull ??= checkPlanets();
     }
   }
-  return { refusals: [...refusals.values()], refused, extractionFull };
+  return extractionFull;
 }
 
 /** What a setup buys; empty for extraction. */
@@ -285,8 +310,8 @@ function boughtInputs(spec: SetupSpec, index: ProductIndex): number[] {
   return spec.depth === 2 ? direct.flatMap(inputsOf) : direct;
 }
 
-/** Setups the plan could have considered but for a missing price. */
-function countUnpriced({ data, index, settings, systems }: PlanInput): number {
+/** Setups of these kinds the plan could have considered but for a missing price. */
+function countUnpriced({ data, index, settings, systems }: PlanInput, kinds: SetupKind[]): number {
   const planetTypes = new Set(systems.flatMap((s) => s.planets.map((p) => p.typeId)));
   const lacks = (typeId: number, price: typeof sellPrice) => {
     const product = index.get(typeId);
@@ -294,27 +319,31 @@ function countUnpriced({ data, index, settings, systems }: PlanInput): number {
   };
   return listSetups(data).filter(
     (spec) =>
+      kinds.includes(spec.kind) &&
       (spec.planetTypeId === null || planetTypes.has(spec.planetTypeId)) &&
       (lacks(spec.productId, sellPrice) || boughtInputs(spec, index).some((id) => lacks(id, buyPrice))),
   ).length;
 }
 
-function warningsFor(input: PlanInput, draft: Draft, done: Assignment): PlanWarning[] {
+function warningsFor(
+  input: PlanInput,
+  draft: Draft,
+  extractionFull: ExtractionFull | null,
+  unpriced: number,
+): PlanWarning[] {
   const slots = draft.seats.flatMap((seat) => seat.slots);
   const restingOn = (...kinds: Assumption[]) =>
     slots.filter((slot) => slot.result.assumptions.some((a) => kinds.includes(a))).length;
   const warnings: PlanWarning[] = [];
 
   if (input.systems.length === 0) warnings.push({ kind: "noSystem" });
-  if (done.extractionFull) warnings.push({ kind: "extractionFull", ...done.extractionFull });
+  if (extractionFull) warnings.push(extractionFull);
   const empty = draft.freeSlots();
   if (empty > 0) {
     // A market with no units at all also counts as the cap: the setup would have made a profit.
-    const capped = draft.seats.some((seat) => draft.free(seat) > 0 && done.refused.has(seat));
-    warnings.push({ kind: "emptySlots", count: empty, reason: capped ? "capReached" : "nothingProfits" });
+    warnings.push({ kind: "emptySlots", count: empty, reason: draft.emptyForCap() ? "capReached" : "nothingProfits" });
   }
-  warnings.push(...done.refusals);
-  const unpriced = countUnpriced(input);
+  warnings.push(...draft.allRefusals());
   if (unpriced > 0) warnings.push({ kind: "missingPrice", count: unpriced });
   for (const productId of draft.soldAndBought()) warnings.push({ kind: "sellsAndBuys", productId });
   const rate = restingOn("rate");
@@ -333,18 +362,27 @@ function totalsOf(slots: PlanSlot[]): PlanTotals {
     setupCost: sum((s) => s.result.fit.cost),
     haulInM3: sum((s) => s.result.haulInM3),
     haulOutM3: sum((s) => s.result.haulOutM3),
-    workingCapital: sum((s) => s.result.workingCapital),
+    // A chain buys nothing.
+    workingCapital: sum((s) => (s.chainProductId === null ? s.result.workingCapital : 0)),
   };
 }
 
-/** Plans with inputs bought in Jita, whatever `settings.inputs` says: own extraction is not built yet. */
 export function buildPlan(input: PlanInput): Plan {
   const draft = new Draft(input);
-  const candidates = [...factoryCandidates(input, draft.seats), ...extractionCandidates(input, draft.seats)];
-  const done = assignSetups(draft, candidates);
+  const planets = planetsOf(input.systems);
+  const extraction = extractionCandidates(input, draft.seats, planets);
+  let extractionFull: ExtractionFull | null;
+  let unpriced: number;
+  if (input.settings.inputs === "own") {
+    unpriced = placeChains(input, draft, planets) + countUnpriced(input, ["extract"]);
+    extractionFull = assignSetups(draft, extraction);
+  } else {
+    unpriced = countUnpriced(input, ["extract", "factory"]);
+    extractionFull = assignSetups(draft, [...factoryCandidates(input, draft.seats), ...extraction]);
+  }
   return {
     characters: draft.seats.map((seat) => ({ ...seat, empty: draft.free(seat) })),
     totals: totalsOf(draft.seats.flatMap((seat) => seat.slots)),
-    warnings: warningsFor(input, draft, done),
+    warnings: warningsFor(input, draft, extractionFull, unpriced),
   };
 }
