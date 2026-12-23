@@ -5,6 +5,8 @@ import { SCORE_PLANETS, type SystemScore } from "../../lib/pi/planner/systems.js
 import type { PiPlanetType, PiSystem } from "../../lib/pi/types.js";
 import { secClass, secText } from "../../lib/view/format.js";
 import { ASSUMED_NOTE, Mark, RankingRow, useRanking, type Figures } from "./Ranking.js";
+import type { FailedSave } from "./use-observations.js";
+import { planetLabel } from "./words.js";
 
 const DASH = "—";
 const TOP = 10;
@@ -26,9 +28,22 @@ function planetCounts({ planets }: PiSystem, planetTypes: PiPlanetType[]): strin
 }
 
 function NoneInRange({ systems, maxJumps }: { systems: PiSystem[]; maxJumps: number }) {
+  // Jita always has low-sec around it: without any, the map has not been imported yet.
+  if (systems.length === 0) return <p className="yo-empty">The map is still loading. It arrives a few minutes after an update; reload shortly.</p>;
   const jumps = (n: number) => `${n} jump${n === 1 ? "" : "s"}`;
-  const nearest = systems.length === 0 ? "" : ` The nearest is ${jumps(Math.min(...systems.map((s) => s.jumps)))} away.`;
-  return <p className="yo-empty">{`No low-sec system within ${jumps(maxJumps)} of Jita.${nearest}`}</p>;
+  const nearest = Math.min(...systems.map((s) => s.jumps));
+  return <p className="yo-empty">{`No low-sec system within ${jumps(maxJumps)} of Jita. The nearest is ${jumps(nearest)} away.`}</p>;
+}
+
+/** The last reading that could not be saved. Its own row may belong to a system no longer on show. */
+function FailedLine({ failed, systems, onDismiss }: { failed: FailedSave; systems: PiSystem[]; onDismiss: () => void }) {
+  const [name] = systems.flatMap((s) => s.planets.filter((p) => p.id === failed.planetId).map((p) => planetLabel(s.name, p.index)));
+  return (
+    <div className="pi-failed">
+      <p role="status" className="yo-bad">{`Could not save the reading for ${name ?? "a planet"}: ${failed.reason}`}</p>
+      <button type="button" className="yo-btn pi-close" onClick={onDismiss}>Dismiss</button>
+    </div>
+  );
 }
 
 /** Which systems the plan uses, in their order: the table may be sorted otherwise, or not show them all. */
@@ -39,7 +54,7 @@ function inUseText(chosen: SystemScore[], byDefault: boolean): string {
 }
 
 /** "Where": the low-sec systems in range, by what one character could earn there. */
-export function SystemsTable({ systems, scored, chosen, settings, planetTypes, selectedId, onSelect, onToggle }: {
+export function SystemsTable({ systems, scored, chosen, settings, planetTypes, failed, onDismiss, selectedId, onSelect, onToggle }: {
   /** Every system the server knows, in range or not. */
   systems: PiSystem[];
   /** Those in range. */
@@ -48,6 +63,8 @@ export function SystemsTable({ systems, scored, chosen, settings, planetTypes, s
   chosen: SystemScore[];
   settings: PlannerSettings;
   planetTypes: PiPlanetType[];
+  failed: FailedSave | null;
+  onDismiss: () => void;
   selectedId: number | null;
   onSelect: (id: number) => void;
   onToggle: (id: number) => void;
@@ -117,6 +134,7 @@ export function SystemsTable({ systems, scored, chosen, settings, planetTypes, s
           </div>
         </>
       )}
+      {failed === null ? null : <FailedLine failed={failed} systems={systems} onDismiss={onDismiss} />}
     </section>
   );
 }

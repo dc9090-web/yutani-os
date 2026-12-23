@@ -1,14 +1,27 @@
 "use client";
-import { useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import type { ProductIndex } from "../../lib/pi/planner/fit.js";
 import { parseObservationWrite, rateAtReference, type ObservationWrite } from "../../lib/pi/planner/observations.js";
-import { LOWSEC_NPC_TAX, RATE_REFERENCE_DAYS } from "../../lib/pi/planner/rules.js";
+import { LOWSEC_NPC_TAX, MAX_HEADS_PER_ECU, MAX_PROGRAM_HOURS, MIN_PROGRAM_HOURS, RATE_REFERENCE_DAYS } from "../../lib/pi/planner/rules.js";
 import type { PiObservations, PiSystemPlanet, PlanetObservation, ResourceObservation } from "../../lib/pi/types.js";
 import { grouped } from "../../lib/view/format.js";
 import type { SaveObservation } from "./use-observations.js";
 import { nameOf } from "./words.js";
 
 const percentText = (fraction: number): string => String(Number((fraction * 100).toFixed(6)));
+
+/**
+ * Whether the focus has really left this row or field. It has not when it only moved on to the row's next
+ * field, nor when the whole window lost it, as on a look at the game: the field then stays the active one.
+ */
+const isLeft = ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>): boolean =>
+  !currentTarget.contains(relatedTarget) && !currentTarget.contains(document.activeElement);
+
+/** Tells whether one row holds something not stored yet. */
+type OnUnsaved = (row: string, unsaved: boolean) => void;
+function useUnsaved(onUnsaved: OnUnsaved, row: string, unsaved: boolean) {
+  useEffect(() => { onUnsaved(row, unsaved); }, [onUnsaved, row, unsaved]);
+}
 
 /**
  * One row's saves. A draft that is already on its way is not sent again (Enter, then the blur that
@@ -32,26 +45,33 @@ function useSaving(onSave: SaveObservation) {
     }
     if (reason === null) onSaved?.();
   };
-  return { busy: pending > 0, error, send };
+  return { busy: pending > 0, error, send, clearError: () => setError(null) };
 }
 
 function SaveError({ reason }: { reason: string | null }) {
   return reason === null ? null : <p role="alert" className="pi-reading-note yo-bad">Could not save: {reason}</p>;
 }
 
+/** Why a field is marked. */
+function Invalid({ id, children }: { id: string; children: string }) {
+  return <p id={id} className="pi-reading-note yo-bad">{children}</p>;
+}
+
 /** The planet's customs office: its tax, or that it is an NPC one with a fixed tax. */
-function Office({ planetId, name, stored, onSave }: {
+function Office({ planetId, name, stored, onSave, onUnsaved }: {
   planetId: number;
   name: string;
   stored: PlanetObservation | undefined;
   onSave: SaveObservation;
+  onUnsaved: OnUnsaved;
 }) {
   const id = useId();
   /** What is being typed; null while the field just shows what is stored. */
   const [draft, setDraft] = useState<string | null>(null);
   /** The tick on its way to the server. */
   const [ticked, setTicked] = useState<boolean | null>(null);
-  const { busy, error, send } = useSaving(onSave);
+  const { busy, error, send, clearError } = useSaving(onSave);
+  useUnsaved(onUnsaved, "office", draft !== null || ticked !== null);
 
   const npc = ticked ?? stored?.npcOffice ?? false;
   const kept = stored === undefined ? "" : percentText(stored.customsTax);
@@ -64,12 +84,18 @@ function Office({ planetId, name, stored, onSave }: {
       value: typed.trim() === "" ? null : { customsTax: Number(typed) / 100, npcOffice: false },
     });
 
+  const invalid = !npc && draft !== null && writeOf(draft) === null;
+
   const commit = () => {
     if (draft === null || npc) return;
     const write = writeOf(draft);
     if (write?.kind !== "planet") return;
-    if (write.value === null ? stored === undefined : write.value.customsTax === stored?.customsTax) setDraft(null);
-    else void send(write, draft, () => setDraft((now) => (now === draft ? null : now)));
+    const same = write.value === null ? stored === undefined : write.value.customsTax === stored?.customsTax;
+    // While a save is under way `stored` is about to change, so only the server can tell.
+    if (same && !busy) {
+      setDraft(null);
+      clearError();
+    } else void send(write, draft, () => setDraft((now) => (now === draft ? null : now)));
   };
   const tick = async (npcOffice: boolean) => {
     setDraft(null);
@@ -85,10 +111,10 @@ function Office({ planetId, name, stored, onSave }: {
         <label htmlFor={id} className="yo-label">Customs tax</label>
         <span className="pi-field-value">
           <input
-            id={id} type="text" inputMode="decimal" autoComplete="off" className="yo-input" aria-describedby={`${id}-unit`}
-            aria-invalid={(!npc && draft !== null && writeOf(draft) === null) || undefined}
+            id={id} type="text" inputMode="decimal" autoComplete="off" className="yo-input" aria-describedby={invalid ? `${id}-unit ${id}-invalid` : `${id}-unit`}
+            aria-invalid={invalid || undefined}
             disabled={npc} value={text} onChange={(e) => setDraft(e.target.value)}
-            onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
+            onBlur={(e) => { if (isLeft(e)) commit(); }} onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
           />
           <span id={`${id}-unit`} className="yo-card-meta">%</span>
         </span>
@@ -97,32 +123,40 @@ function Office({ planetId, name, stored, onSave }: {
         <input type="checkbox" checked={npc} onChange={(e) => void tick(e.target.checked)} />
         NPC office
       </label>
+      {invalid ? <Invalid id={`${id}-invalid`}>Customs tax must be 0–100%</Invalid> : null}
       <SaveError reason={error} />
     </div>
   );
 }
 
+/** `range`: what the field takes. `other`: valid values for the rest of the row, to judge one field alone. */
 const READING = [
-  { key: "unitsPerHour", label: "Units per hour", other: { heads: 1, programHours: 1 } },
-  { key: "heads", label: "Heads", other: { unitsPerHour: 1, programHours: 1 } },
-  { key: "programHours", label: "Program, hours", other: { unitsPerHour: 1, heads: 1 } },
+  { key: "unitsPerHour", label: "Units per hour", range: "Units per hour must be above 0", other: { heads: 1, programHours: 1 } },
+  { key: "heads", label: "Heads", range: `Heads must be a whole number, 1–${MAX_HEADS_PER_ECU}`, other: { unitsPerHour: 1, programHours: 1 } },
+  {
+    key: "programHours", label: "Program, hours", range: `Program must be ${MIN_PROGRAM_HOURS}–${MAX_PROGRAM_HOURS} hours`,
+    other: { unitsPerHour: 1, heads: 1 },
+  },
 ] as const;
 type ReadingText = Record<(typeof READING)[number]["key"], string>;
 const NO_READING: ReadingText = { unitsPerHour: "", heads: "", programHours: "" };
 
 /** What the extractor window showed for one raw resource: three figures that only mean something together. */
-function Reading({ planetId, typeId, resource, planet, stored, onSave }: {
+function Reading({ planetId, typeId, resource, planet, stored, onSave, onUnsaved }: {
   planetId: number;
   typeId: number;
   resource: string;
   planet: string;
   stored: ResourceObservation | undefined;
   onSave: SaveObservation;
+  onUnsaved: OnUnsaved;
 }) {
+  const id = useId();
   const [draft, setDraft] = useState<ReadingText | null>(null);
   /** Set once the row was left with fields still to fill in. */
   const [incomplete, setIncomplete] = useState(false);
-  const { busy, error, send } = useSaving(onSave);
+  const { busy, error, send, clearError } = useSaving(onSave);
+  useUnsaved(onUnsaved, String(typeId), draft !== null);
 
   const kept: ReadingText = stored === undefined ? NO_READING : {
     unitsPerHour: String(stored.unitsPerHour), heads: String(stored.heads), programHours: String(stored.programHours),
@@ -132,26 +166,30 @@ function Reading({ planetId, typeId, resource, planet, stored, onSave }: {
   const isInvalid = ({ key, other }: (typeof READING)[number]) =>
     text[key].trim() !== "" && parse({ ...other, [key]: Number(text[key]) }) === null;
 
+  const drop = () => { setDraft(null); clearError(); };
+
   const commit = () => {
     if (draft === null) return;
+    // While a save is under way `stored` is about to change, so only the server can tell what is new.
+    const clears = stored !== undefined || busy;
     const filled = READING.filter(({ key }) => draft[key].trim() !== "").length;
     const cleared = draft.unitsPerHour.trim() === "";
-    setIncomplete(filled > 0 && filled < READING.length && !(cleared && stored));
+    setIncomplete(filled > 0 && filled < READING.length && !(cleared && clears));
     const saved = () => setDraft((now) => (now === draft ? null : now));
     if (cleared) {
-      if (stored) void send({ kind: "resource", planetId, typeId, value: null }, draft, saved);
-      else if (filled === 0) setDraft(null);
+      if (clears) void send({ kind: "resource", planetId, typeId, value: null }, draft, saved);
+      else if (filled === 0) drop();
       return;
     }
     if (filled < READING.length) return;
     const write = parse({ unitsPerHour: Number(draft.unitsPerHour), heads: Number(draft.heads), programHours: Number(draft.programHours) });
     if (write?.kind !== "resource" || write.value === null) return;
     const { value } = write;
-    if (stored && READING.every(({ key }) => value[key] === stored[key])) setDraft(null);
+    if (stored && !busy && READING.every(({ key }) => value[key] === stored[key])) drop();
     else void send(write, draft, saved);
   };
-  // Moving on to the next field of the row is not done yet: a new figure must not be saved with old heads.
-  const onBlur = (e: FocusEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget)) commit(); };
+  // Only once the row is left: a new figure must not be saved with old heads.
+  const onBlur = (e: FocusEvent<HTMLElement>) => { if (isLeft(e)) commit(); };
   const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Enter") commit(); };
 
   return (
@@ -163,7 +201,7 @@ function Reading({ planetId, typeId, resource, planet, stored, onSave }: {
       {READING.map((f) => (
         <input
           key={f.key} type="text" inputMode="decimal" autoComplete="off" className="yo-input" aria-label={f.label}
-          aria-invalid={isInvalid(f) || undefined} value={text[f.key]}
+          aria-invalid={isInvalid(f) || undefined} aria-describedby={isInvalid(f) ? `${id}-${f.key}` : undefined} value={text[f.key]}
           onChange={(e) => { setIncomplete(false); setDraft({ ...text, [f.key]: e.target.value }); }}
         />
       ))}
@@ -172,6 +210,7 @@ function Reading({ planetId, typeId, resource, planet, stored, onSave }: {
           = <span className="yo-mono">{grouped(Math.round(rateAtReference(stored)))}</span> per head per hour at a {RATE_REFERENCE_DAYS}-day program
         </p>
       )}
+      {READING.filter(isInvalid).map((f) => <Invalid key={f.key} id={`${id}-${f.key}`}>{f.range}</Invalid>)}
       {incomplete ? <p className="pi-reading-note">Not saved yet: fill in all three</p> : null}
       <SaveError reason={error} />
     </div>
@@ -179,7 +218,7 @@ function Reading({ planetId, typeId, resource, planet, stored, onSave }: {
 }
 
 /** What the owner reads in-game for one planet. Saved on leaving a row or on Enter, not per keystroke. */
-export function ObservationFields({ planet, name, raws, index, observations, onSave }: {
+export function ObservationFields({ planet, name, raws, index, observations, onSave, onUnsaved }: {
   planet: PiSystemPlanet;
   /** "Tama IV". */
   name: string;
@@ -188,10 +227,15 @@ export function ObservationFields({ planet, name, raws, index, observations, onS
   index: ProductIndex;
   observations: PiObservations;
   onSave: SaveObservation;
+  /** Must keep its identity between renders. */
+  onUnsaved: OnUnsaved;
 }) {
   return (
     <div className="pi-observations">
-      <Office planetId={planet.id} name={name} stored={observations.planets.find((p) => p.planetId === planet.id)} onSave={onSave} />
+      <Office
+        planetId={planet.id} name={name} stored={observations.planets.find((p) => p.planetId === planet.id)}
+        onSave={onSave} onUnsaved={onUnsaved}
+      />
       <div className="pi-readings">
         {/* The fields carry these words themselves. */}
         <div className="pi-reading pi-reading-head" aria-hidden="true">
@@ -201,7 +245,8 @@ export function ObservationFields({ planet, name, raws, index, observations, onS
         {raws.map((typeId) => (
           <Reading
             key={typeId} planetId={planet.id} typeId={typeId} resource={nameOf(index, typeId)} planet={name}
-            stored={observations.resources.find((r) => r.planetId === planet.id && r.typeId === typeId)} onSave={onSave}
+            stored={observations.resources.find((r) => r.planetId === planet.id && r.typeId === typeId)}
+            onSave={onSave} onUnsaved={onUnsaved}
           />
         ))}
       </div>

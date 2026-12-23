@@ -8,6 +8,8 @@ const pick = (name: string) => fireEvent.click(within(systemRow(name)).getByRole
 /** The row with a planet's figures, not the one with its fields. */
 const planetRow = (name: string) => within(planets()!).getByRole("rowheader", { name: new RegExp(`^${name}\\b`) }).closest("tr")!;
 const tax = (name: string) => within(screen.getByRole("group", { name: `Customs office, ${name}` })).getByLabelText("Customs tax");
+const fold = (name: string) => within(planetRow(name)).getByRole("button", { name: `Readings, ${name}` });
+const pickAndOpen = (system: string, ...folded: string[]) => { pick(system); for (const name of folded) fireEvent.click(fold(name)); };
 const enter = (field: HTMLElement, value: string) => { fireEvent.change(field, { target: { value } }); fireEvent.blur(field); };
 
 beforeEach(() => { localStorage.clear(); vi.spyOn(console, "error").mockImplementation(() => {}); });
@@ -50,6 +52,63 @@ describe("SystemPlanets", () => {
     expect(within(planets()!).getAllByText("observed")).toHaveLength(1);
   });
 
+  it("folds the fields away, but for planets with a reading", () => {
+    show({ observations: { ...NO_OBSERVATIONS, planets: [{ planetId: 103, customsTax: 0.05, npcOffice: false }] } });
+    pick("Rich");
+    expect(screen.getAllByRole("group", { name: /^Customs office/ })).toHaveLength(1);
+    expect(fold("Rich III")).toHaveAttribute("aria-expanded", "true");
+    expect(fold("Rich I")).toHaveAttribute("aria-expanded", "false");
+    const fields = document.getElementById(fold("Rich I").getAttribute("aria-controls")!)!;
+    expect(fields).not.toBeVisible();
+    fireEvent.click(fold("Rich I"));
+    expect(fold("Rich I")).toHaveAttribute("aria-expanded", "true");
+    expect(fields).toBeVisible();
+    fireEvent.click(fold("Rich I"));
+    expect(fields).not.toBeVisible();
+  });
+
+  it("stays open while an edit is invalid, and is not folded by putting it right", async () => {
+    stubEndpoint();
+    show();
+    pickAndOpen("Poor", "Poor I");
+    enter(tax("Poor I"), "250");
+    fireEvent.click(fold("Poor I"));
+    expect(fold("Poor I")).toHaveAttribute("aria-expanded", "true");
+    enter(tax("Poor I"), "5");
+    await waitFor(() => expect(within(planets()!).getByText("observed")).toBeInTheDocument());
+    expect(fold("Poor I")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("folds once the edit it was closed on is saved", async () => {
+    stubEndpoint();
+    show();
+    pickAndOpen("Poor", "Poor I");
+    enter(tax("Poor I"), "5");
+    fireEvent.click(fold("Poor I"));
+    expect(fold("Poor I")).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() => expect(fold("Poor I")).toHaveAttribute("aria-expanded", "false"));
+  });
+
+  it("keeps a failed save in sight under Where after switching system", async () => {
+    const fetch = stubEndpoint();
+    fetch.mockImplementationOnce(async () => Response.json({ error: "unknown planet or resource" }, { status: 404 }));
+    show();
+    pickAndOpen("Poor", "Poor I");
+    enter(tax("Poor I"), "3");
+    pick("Rich");
+    const line = "Could not save the reading for Poor I: unknown planet or resource";
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(line)).toBeNull();
+
+    fetch.mockImplementationOnce(async () => Response.json({ error: "unknown planet or resource" }, { status: 404 }));
+    pickAndOpen("Poor", "Poor I");
+    enter(tax("Poor I"), "3");
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    enter(tax("Poor I"), "4");
+    await waitFor(() => expect(screen.queryByText(line)).toBeNull());
+  });
+
   it("goes when its system falls out of range", () => {
     show();
     pick("Rich");
@@ -60,7 +119,7 @@ describe("SystemPlanets", () => {
   it("saves a tax once and re-reckons the planet from the answer", async () => {
     const fetch = stubEndpoint();
     show();
-    pick("Poor");
+    pickAndOpen("Poor", "Poor I");
     const [profit, score] = [cell(planetRow("Poor I"), "Profit"), cell(systemRow("Poor"), "Score")];
     enter(tax("Poor I"), "3");
     expect(cell(planetRow("Poor I"), "Profit")).toBe(profit);
@@ -84,7 +143,7 @@ describe("SystemPlanets", () => {
   ])("shows %s and leaves the figures alone", async (_what, answer, message) => {
     vi.stubGlobal("fetch", vi.fn(answer));
     show();
-    pick("Poor");
+    pickAndOpen("Poor", "Poor I");
     const profit = cell(planetRow("Poor I"), "Profit");
     enter(tax("Poor I"), "3");
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
@@ -100,7 +159,7 @@ describe("SystemPlanets", () => {
     const held = new Promise<void>((resolve) => { release = resolve; });
     fetch.mockImplementationOnce(async (...args) => { await held; return answer(...args); });
     show();
-    pick("Middle");
+    pickAndOpen("Middle", "Middle I", "Middle II");
     enter(tax("Middle I"), "3");
     enter(tax("Middle II"), "4");
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));

@@ -655,9 +655,16 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-character input:disabled { cursor: not-allowed; }
 .pi-row.is-planet { cursor: default; }
 .pi-row.is-planet:hover { background: transparent; }
-.pi-row.is-planet > th { padding-top: 12px; padding-bottom: 4px; border: 0; font: 500 13.5px/1.4 var(--yo-font-ui); letter-spacing: normal; text-transform: none; color: var(--yo-text); }
-.pi-row.is-planet > td { padding-top: 12px; border: 0; }
-.pi-observations-row > td { height: auto; padding: 4px 8px 16px; }
+.pi-row.is-planet > th { height: 48px; padding-top: 4px; padding-bottom: 4px; border: 0; font: 500 13.5px/1.4 var(--yo-font-ui); letter-spacing: normal; text-transform: none; color: var(--yo-text); }
+.pi-row.is-planet > td { border: 0; }
+.is-planets tbody { border-bottom: 1px solid var(--yo-border-row); }
+.pi-fold { width: 96px; }
+.pi-table .pi-fold { text-align: right; }
+.pi-fold [aria-expanded="true"] { background: var(--yo-surface-control); }
+.pi-observations-row[hidden] { display: none; }
+.pi-failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-size: 13px; }
+.pi-failed p { margin: 0; }
+.pi-observations-row > td { height: auto; padding: 4px 8px 16px; border: 0; }
 .pi-observations { display: flex; flex-wrap: wrap; gap: 16px 40px; }
 .pi-office { flex: 0 0 190px; display: flex; flex-direction: column; gap: 4px; }
 .pi-readings { flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -725,9 +732,12 @@ a:not([class]):hover { color: var(--yo-text); }
   .is-planets thead { display: none; }
   .pi-row.is-planet { border-bottom: 0; }
   .is-planet .pi-from::before { content: "Best setup "; color: var(--yo-text-label); }
-  .pi-row.is-planet > th { display: block; padding: 0; }
+  .pi-row.is-planet > th { display: block; height: auto; padding: 0; }
   .pi-row.is-planet > td { padding: 0; }
-  .pi-observations-row { display: block; padding-bottom: 16px; border-bottom: 1px solid var(--yo-border-row); }
+  .pi-observations-row:not([hidden]) { display: block; padding-bottom: 16px; }
+  .is-planet .pi-kind { flex: none; }
+  .pi-table .is-planet .pi-from { flex: 1 1 0; }
+  .pi-table .pi-fold { order: 5; width: auto; }
   .pi-observations-row > td { display: block; }
   .pi-office { flex: 1 1 100%; flex-flow: row wrap; align-items: flex-end; gap: 4px 20px; }
   .pi-reading { grid-template-columns: 1fr 72px 1fr; }

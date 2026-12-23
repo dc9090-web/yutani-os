@@ -26,8 +26,9 @@ type Open = { setup: string } | { chain: number };
 
 /**
  * The PI page's Planner tab: the settings, every way to run one planet ranked by profit, what the same
- * products earn when nothing is bought, and the low-sec systems to extract in. The settings are remembered in the browser and, like the
- * Market tab's, read after hydration, so the first client render matches the server's.
+ * products earn when nothing is bought, and the low-sec systems to extract in. The settings are
+ * remembered in the browser and, like the Market tab's, read after hydration, so the first client render
+ * matches the server's.
  */
 export function PiPlanner({ market, characters, systems, observations: loaded }: {
   market: PiMarketData;
@@ -41,7 +42,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded }:
   const { selected: open, select, opener, close } = usePanel<Open>();
   /** The system whose planets are listed. */
   const [systemId, setSystemId] = useState<number | null>(null);
-  const { observations, save } = useObservations(loaded);
+  const { observations, save, failed, dismiss } = useObservations(loaded);
 
   useEffect(() => { setSettings(parseSettings(storedJson(SETTINGS_KEY))); }, []);
 
@@ -103,7 +104,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded }:
           />
           <SystemsTable
             systems={systems} scored={scored} chosen={chosen} settings={settings} planetTypes={planetTypes}
-            selectedId={systemId} onSelect={(id) => setSystemId(id === systemId ? null : id)}
+            failed={failed} onDismiss={dismiss} selectedId={systemId} onSelect={(id) => setSystemId(id === systemId ? null : id)}
             onToggle={(id) => change(toggleSystem(settings, id, scored))}
           />
           {system === undefined ? null : (

@@ -21,12 +21,22 @@ async function put(write: ObservationWrite): Promise<{ stored: PiObservations } 
   return { reason: body?.error ?? `the server answered ${res.status}` };
 }
 
+/** A save that did not go through: which planet's, and why. */
+export interface FailedSave { planetId: number; reason: string }
+
 /**
  * The owner's readings, replaced by the full set each successful save answers with. Saves go out one at
- * a time: an answer that came late would otherwise bring back what a newer one has replaced.
+ * a time: an answer that came late would otherwise bring back what a newer one has replaced. The last
+ * failure is kept until a save succeeds or it is dismissed, because its row may no longer be shown.
  */
-export function useObservations(initial: PiObservations): { observations: PiObservations; save: SaveObservation } {
+export function useObservations(initial: PiObservations): {
+  observations: PiObservations;
+  save: SaveObservation;
+  failed: FailedSave | null;
+  dismiss: () => void;
+} {
   const [observations, setObservations] = useState(initial);
+  const [failed, setFailed] = useState<FailedSave | null>(null);
   const last = useRef<Promise<unknown>>(Promise.resolve());
 
   const save = useCallback<SaveObservation>((write) => {
@@ -34,14 +44,16 @@ export function useObservations(initial: PiObservations): { observations: PiObse
       const result = await put(write);
       if ("reason" in result) {
         console.error("[pi] could not save a reading", result.reason);
+        setFailed({ planetId: write.planetId, reason: result.reason });
         return result.reason;
       }
       setObservations(result.stored);
+      setFailed(null);
       return null;
     });
     last.current = saving;
     return saving;
   }, []);
 
-  return { observations, save };
+  return { observations, save, failed, dismiss: () => setFailed(null) };
 }

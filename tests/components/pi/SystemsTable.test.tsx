@@ -125,9 +125,10 @@ describe("SystemsTable", () => {
     expect(screen.queryByRole("table", { name: "Where" })).toBeNull();
   });
 
-  it("leaves the nearest out when there is none at all", () => {
+  it("says the map is loading when no system was loaded at all", () => {
     show({ map: [] });
-    expect(screen.getByText("No low-sec system within 6 jumps of Jita.")).toBeInTheDocument();
+    expect(screen.getByText("The map is still loading. It arrives a few minutes after an update; reload shortly.")).toBeInTheDocument();
+    expect(screen.queryByText(/^No low-sec system/)).toBeNull();
   });
 
   it("follows the search distance", () => {
