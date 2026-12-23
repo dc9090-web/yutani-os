@@ -356,6 +356,8 @@ a:not([class]):hover { color: var(--yo-text); }
 .sk-name.is-untrained { color: var(--yo-text-label); }
 /* Training tab */
 .tr-card { max-width: 940px; }
+/* The queue card is narrower than the page, so the head above it narrows too: the tab strip ends at the card's edge. */
+.yo-page-head-row.is-tabs:has(~ .yo-tab-panel:not([hidden]) > .tr-card) { max-width: 940px; }
 .tr-plans { color: var(--yo-text-muted); text-decoration: underline; text-underline-offset: 3px; font-family: var(--yo-font-ui); font-size: 12px; }
 .tr-plans:hover { color: var(--yo-text); }
 .tr-head { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--yo-border); }
