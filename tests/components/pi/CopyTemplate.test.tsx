@@ -27,6 +27,20 @@ describe("CopyTemplate", () => {
     expect(button()).toHaveTextContent(/^Copy$/);
   });
 
+  it.each([["Copied", "{}"], ["Copy failed", null]])("announces %s beside the button, and clears it after two seconds", async (words, text) => {
+    stubClipboard();
+    render(<CopyTemplate label="Copy template: X" text={() => text} />);
+    const status = screen.getByRole("status");
+    expect(button()).not.toContainElement(status);
+    expect(status).toBeEmptyDOMElement();
+    await press();
+    expect(status).toHaveTextContent(new RegExp(`^${words}$`));
+    wait(1_999);
+    expect(status).not.toBeEmptyDOMElement();
+    wait(1);
+    expect(status).toBeEmptyDOMElement();
+  });
+
   it("counts the two seconds from the last press", async () => {
     stubClipboard();
     render(<CopyTemplate label="Copy template: X" text={() => "{}"} />);

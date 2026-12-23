@@ -241,10 +241,18 @@ describe("PlanSection", () => {
   it("has a template for every planet of a chain too", async () => {
     const writeText = stubClipboard();
     store({ inputs: "own" });
-    show({ ...wide, data: templateMarket });
+    show({ ...wide, data: templateMarket, characters: [plannerCharacter(1, "Alice", { planets: 16, ccLevel: 4 })] });
     const chain = slots().filter((r) => r.textContent!.includes("share of the"));
     expect(chain.length).toBeGreaterThan(5);
-    for (const row of chain) await act(async () => { fireEvent.click(copyButton(row)); });
+    const kinds = new Set<number>();
+    for (const row of chain) {
+      await act(async () => { fireEvent.click(copyButton(row)); });
+      const { CmdCtrLv, Pln } = lastTemplate(writeText);
+      expect(CmdCtrLv).toBe(4);
+      expect(Pln).toBe(row.textContent!.startsWith("Factory") ? BARREN_TYPE : PLANET_AB);
+      kinds.add(Pln);
+    }
+    expect(kinds).toEqual(new Set([BARREN_TYPE, PLANET_AB]));
     expect(writeText).toHaveBeenCalledTimes(chain.length);
   });
 

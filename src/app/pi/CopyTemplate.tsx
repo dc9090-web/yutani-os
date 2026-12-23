@@ -35,10 +35,13 @@ export function CopyTemplate({ text, label }: { text: () => string | null; label
     event.stopPropagation();
     setOutcome({ ok: await copied(text()) });
   };
+  const said = outcome === null ? null : outcome.ok ? "Copied" : "Copy failed";
   return (
-    <button type="button" className="yo-btn pi-copy" aria-label={label} onClick={press}>
-      <span aria-live="polite">{outcome === null ? "Copy" : outcome.ok ? "Copied" : "Copy failed"}</span>
-    </button>
+    <>
+      <button type="button" className="yo-btn pi-copy" aria-label={label} onClick={press}>{said ?? "Copy"}</button>
+      {/* The button's label hides its words from a screen reader, so the outcome is announced here. */}
+      <span role="status" className="yo-visually-hidden">{said}</span>
+    </>
   );
 }
 

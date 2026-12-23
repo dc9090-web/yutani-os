@@ -272,6 +272,8 @@ a:not([class]):hover { color: var(--yo-text); }
 .yo-btn:hover { border-color: var(--yo-text-label); }
 .yo-btn[disabled] { opacity: 0.6; cursor: default; }
 .yo-btn > svg { color: var(--yo-text-muted); }
+/* For screen readers only. */
+.yo-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .yo-empty { margin: 0; font-size: 13px; color: var(--yo-text-label); }
 
 @media (max-width: 760px) {
@@ -646,6 +648,8 @@ a:not([class]):hover { color: var(--yo-text); }
 .pi-kind, .pi-from { color: var(--yo-text-muted); }
 .pi-ranking-foot { align-items: center; }
 .pi-foot p { margin: 0; }
+/* Keeps the hidden status inside the row. */
+.pi-template { position: relative; }
 /* As wide as "Copy failed", so the columns stay put when the word changes. */
 .pi-copy { justify-content: center; width: 92px; height: 32px; padding: 0; }
 .pi-stages { margin: 0; padding: 0; list-style: none; }
