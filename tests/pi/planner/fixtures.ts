@@ -1,6 +1,8 @@
 // A small hand-built product tree for the planner tests, with the game's real recipe ratios.
 import type { PiTier } from "../../../src/lib/pi/groups.js";
-import type { PiMarketData, PiPrice, PiProduct, PiRecipe } from "../../../src/lib/pi/types.js";
+import type {
+  PiMarketData, PiPrice, PiProduct, PiRecipe, PiSystem, PlannerCharacter,
+} from "../../../src/lib/pi/types.js";
 
 export const RA = 11;
 export const RB = 12;
@@ -76,4 +78,48 @@ export function marketData(products: PiProduct[]): PiMarketData {
     ],
     pricesAsOf: null,
   };
+}
+
+export function plannerCharacter(id: number, name: string, over: Partial<PlannerCharacter> = {}): PlannerCharacter {
+  return {
+    id, name, ccLevel: 5, planets: 5, customsCodeExpertise: 5, accounting: 5, brokerRelations: 5, ...over,
+  };
+}
+
+/** A low-sec system with one planet per type given; planet ids are `id * 100 + index`. */
+export function lowsecSystem(id: number, planetTypeIds: number[]): PiSystem {
+  return {
+    id, name: `S${id}`, security: 0.3, jumps: 4, lowsecJumps: 1,
+    planets: planetTypeIds.map((typeId, i) => ({ id: id * 100 + i + 1, typeId, index: i + 1 })),
+  };
+}
+
+/** A product tree the size of the game's: 15 raws and processed goods, 24 refined, 21 specialized
+ *  and 8 advanced, with eight planet types of five raws each. Everything is priced. */
+export function fullSizeMarket(): PiMarketData {
+  const planetTypes = Array.from({ length: 8 }, (_, i) => ({ typeId: 9_001 + i, name: `Type ${i + 1}` }));
+  const range = (count: number) => Array.from({ length: count }, (_, i) => i);
+  const tiers: PiProduct[] = [
+    ...range(15).map((i) => product(1_000 + i, `Raw ${i}`, 0, 0.005, null,
+      planetTypes.filter((_, t) => range(5).some((k) => (t * 2 + k) % 15 === i)).map((t) => t.typeId))),
+    ...range(15).map((i) => product(2_000 + i, `Processed ${i}`, 1, 0.19, recipe(1800, 20, [[1_000 + i, 3000]]))),
+    ...range(24).map((i) => product(3_000 + i, `Refined ${i}`, 2, 0.75,
+      recipe(3600, 5, [[2_000 + (i % 15), 40], [2_000 + ((i + 1 + Math.floor(i / 15)) % 15), 40]]))),
+    ...range(21).map((i) => product(4_000 + i, `Specialized ${i}`, 3, 3,
+      recipe(3600, 3, [[3_000 + i, 10], [3_000 + ((i + 3) % 24), 10]]))),
+    ...range(8).map((i) => product(5_000 + i, `Advanced ${i}`, 4, 50,
+      recipe(3600, 1, [[4_000 + i, 6], [4_000 + i + 7, 6], [4_000 + i + 13, 6]]))),
+  ];
+  const base = [5, 400, 11_000, 95_000, 1_900_000];
+  const wanted = [0, 20_000_000, 200_000, 5_000, 250];
+  // At a 5% cap each processed good feeds one refined factory, so a plan needs extraction too.
+  const offered = [0, 1_600_000, 300_000, 7_500, 375];
+  const prices = Object.fromEntries(tiers.map((p, i) => {
+    const buy = base[p.tier]! * (1 + (i % 7) / 50);
+    return [p.typeId, {
+      buyPercentile: buy, sellPercentile: buy * 1.05,
+      buyVolume: wanted[p.tier]!, sellVolume: offered[p.tier]!,
+    }];
+  }));
+  return { products: withPrices(tiers, prices), planetTypes, pricesAsOf: null };
 }
