@@ -3,7 +3,7 @@
  *
  *   npm run api:sde-extra -- .superpowers/research/sde-3484357.zip
  *
- * tests/fixtures/sde-mini.zip holds ten types — enough for the importer's tests, not for a ship
+ * tests/fixtures/sde-mini.zip holds only a few dozen types — enough for the importer's tests, not for a ship
  * sheet with weapons, ammunition and drones. This file is the difference: the extra records the
  * API contract fixtures (`npm run api:fixtures`) need, laid over the mini SDE at seed time. It is
  * kept apart so the mini SDE, whose record counts many tests assert, does not change. Only English

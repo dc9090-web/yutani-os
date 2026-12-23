@@ -36,6 +36,10 @@ export const SDE_TABLES = [
   "sde_skill_plans",
   "sde_masteries",
   "sde_certificate_skills",
+  "sde_planet_schematics",
+  "sde_planet_schematic_types",
+  "sde_planets",
+  "sde_stargates",
 ] as const;
 
 export type SdeTableName = (typeof SDE_TABLES)[number];
@@ -217,6 +221,27 @@ const TABLE_BODIES: Record<SdeTableName, string> = {
     advanced       int,
     elite          int,
     PRIMARY KEY (certificate_id, skill_id)`,
+  // Planetary Interaction recipes (planetSchematics.jsonl): cycle_time is in seconds.
+  sde_planet_schematics: `
+    id         int PRIMARY KEY,
+    name       text,
+    cycle_time int`,
+  sde_planet_schematic_types: `
+    schematic_id int NOT NULL,
+    type_id      int NOT NULL,
+    is_input     boolean NOT NULL,
+    quantity     int NOT NULL,
+    PRIMARY KEY (schematic_id, type_id)`,
+  sde_planets: `
+    id              int PRIMARY KEY,
+    solar_system_id int,
+    type_id         int,
+    celestial_index int`,
+  // One row per gate: a jump from solar_system_id to destination_system_id.
+  sde_stargates: `
+    id                    int PRIMARY KEY,
+    solar_system_id       int,
+    destination_system_id int`,
 };
 
 const INDEXES: { name: string; table: SdeTableName; expr: string }[] = [

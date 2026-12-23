@@ -25,7 +25,7 @@ function memberNames(zipPath: string): Promise<string[]> {
 }
 
 /**
- * Imports the mini SDE with tests/fixtures/api/sde-extra.json laid over it: the ten types the
+ * Imports the mini SDE with tests/fixtures/api/sde-extra.json laid over it: the types the
  * importer's tests use, plus the hulls, modules, ammunition, drones, implants and skills a
  * believable ship sheet needs. The importer only reads archives, so the two are merged into a
  * throwaway zip first.

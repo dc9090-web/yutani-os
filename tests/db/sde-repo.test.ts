@@ -26,7 +26,7 @@ describe("getSdeMeta", () => {
     expect(meta!.buildNumber).toBe(3484357);
     expect(meta!.releaseDate.toISOString()).toBe("2026-08-28T11:07:12.000Z");
     expect(meta!.importedAt).toBeInstanceOf(Date);
-    expect(meta!.counts).toEqual({ types: 10, dogmaAttributes: 2867, dogmaEffects: 23, solarSystems: 7 });
+    expect(meta!.counts).toEqual({ types: 65, dogmaAttributes: 2867, dogmaEffects: 23, solarSystems: 7 });
   });
 
   it("returns null before the first import", async () => {

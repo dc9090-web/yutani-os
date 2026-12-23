@@ -159,10 +159,8 @@ The worker polls CCP's Static Data Export on a schedule; there is nothing to pro
   ssh <user>@<host> 'cd /opt/eve/src/deploy && docker compose exec -T worker npm run sde:import'
   ```
 
-- **A release that adds new `sde_*` tables needs a forced import.** The `sde-update` job only
-  downloads when the published build number differs from `sde_meta.build_number`, so tables added by
-  a migration stay empty until `npm run sde:import` is run by hand (the command above). Phase 6's
-  `sde_alpha_skills` and `sde_skill_plans` were filled that way.
+- **A release that adds new `sde_*` tables needs no manual import.** The `sde-update` job imports
+  again, even at the same build number, when any `sde_*` table is empty or missing.
 
 ## Market prices
 

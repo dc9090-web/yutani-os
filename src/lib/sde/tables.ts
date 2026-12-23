@@ -277,6 +277,31 @@ export const SDE_TABLE_DEFS: readonly SdeTable[] = [
       int(r._key), int(s._key), int(s.basic), int(s.standard), int(s.improved), int(s.advanced), int(s.elite),
     ]),
   },
+  {
+    table: "sde_planet_schematics",
+    member: "planetSchematics",
+    columns: cols({ id: "int", name: "text", cycle_time: "int" }),
+    map: (r) => [int(r._key), en(r.name), int(r.cycleTime)],
+  },
+  {
+    table: "sde_planet_schematic_types",
+    member: "planetSchematics",
+    columns: cols({ schematic_id: "int", type_id: "int", is_input: "bool", quantity: "int" }),
+    // Each `types[]` entry's `_key` is the type id.
+    map: (r) => list(r.types).map((t) => [int(r._key), int(t._key), bool(t.isInput), int(t.quantity)]),
+  },
+  {
+    table: "sde_planets",
+    member: "mapPlanets",
+    columns: cols({ id: "int", solar_system_id: "int", type_id: "int", celestial_index: "int" }),
+    map: (r) => [int(r._key), int(r.solarSystemID), int(r.typeID), int(r.celestialIndex)],
+  },
+  {
+    table: "sde_stargates",
+    member: "mapStargates",
+    columns: cols({ id: "int", solar_system_id: "int", destination_system_id: "int" }),
+    map: (r) => [int(r._key), int(r.solarSystemID), int((r.destination as Rec | undefined)?.solarSystemID)],
+  },
 ];
 
 const BY_NAME = new Map<SdeTableName, SdeTable>(SDE_TABLE_DEFS.map((d) => [d.table, d]));

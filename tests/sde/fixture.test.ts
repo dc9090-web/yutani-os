@@ -14,6 +14,7 @@ describe("sde-mini.zip", () => {
       "types.jsonl", "typeDogma.jsonl", "typeBonus.jsonl", "dogmaEffects.jsonl",
       "mapConstellations.jsonl", "mapSolarSystems.jsonl", "npcStations.jsonl",
       "cloneGrades.jsonl", "skillPlans.jsonl", "races.jsonl", "masteries.jsonl", "certificates.jsonl",
+      "planetSchematics.jsonl", "mapPlanets.jsonl", "mapStargates.jsonl",
     ];
     const counts: Record<string, number> = {};
     for (const m of members) counts[m] = await fixtureCount(m);
@@ -27,8 +28,8 @@ describe("sde-mini.zip", () => {
       "dogmaAttributes.jsonl": 2867,
       "marketGroups.jsonl": 2106,
       "mapRegions.jsonl": 114,
-      "types.jsonl": 10,
-      "typeDogma.jsonl": 9,          // type 34 (Tritanium) has no dogma row at all
+      "types.jsonl": 65,            // 10 + 8 planet types + 40 extractors + 7 schematic materials
+      "typeDogma.jsonl": 56,         // types such as 34 (Tritanium) have no dogma row at all
       "typeBonus.jsonl": 1,          // only the Rifter has ship traits
       "dogmaEffects.jsonl": 23,
       "mapConstellations.jsonl": 1,
@@ -39,6 +40,9 @@ describe("sde-mini.zip", () => {
       "races.jsonl": 11,
       "masteries.jsonl": 1,          // the Rifter
       "certificates.jsonl": 8,       // the ones its five mastery levels name
+      "planetSchematics.jsonl": 4,   // Superconductors, Coolant, Water, Electrolytes
+      "mapPlanets.jsonl": 8,         // Jita's
+      "mapStargates.jsonl": 7,       // Jita's
     });
   }, 30_000);
 

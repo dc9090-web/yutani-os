@@ -16,7 +16,7 @@ let tmp: string;
 const EXPECTED_COUNTS = {
   sde_categories: 48,
   sde_groups: 1610,
-  sde_types: 10,
+  sde_types: 65,
   sde_market_groups: 2106,
   sde_meta_groups: 13,
   sde_dogma_units: 60,
@@ -24,7 +24,7 @@ const EXPECTED_COUNTS = {
   sde_dogma_attributes: 2867,
   sde_dogma_effects: 23,
   sde_dogma_effect_modifiers: 26,
-  sde_type_attributes: 132,
+  sde_type_attributes: 466,
   sde_type_effects: 25,
   sde_type_bonuses: 2,
   sde_regions: 114,
@@ -36,6 +36,10 @@ const EXPECTED_COUNTS = {
   sde_races: 11,
   sde_masteries: 36,
   sde_certificate_skills: 46,
+  sde_planet_schematics: 4,
+  sde_planet_schematic_types: 10,
+  sde_planets: 8,
+  sde_stargates: 7,
 };
 
 beforeAll(async () => {
@@ -58,6 +62,7 @@ async function fixtureWithout(dropped: string[], name: string): Promise<string> 
     "types.jsonl", "typeDogma.jsonl", "typeBonus.jsonl", "dogmaEffects.jsonl",
     "mapConstellations.jsonl", "mapSolarSystems.jsonl", "npcStations.jsonl",
     "cloneGrades.jsonl", "skillPlans.jsonl", "races.jsonl", "masteries.jsonl", "certificates.jsonl",
+    "planetSchematics.jsonl", "mapPlanets.jsonl", "mapStargates.jsonl",
   ]) {
     if (dropped.includes(member)) continue;
     const lines: string[] = [];
@@ -126,6 +131,18 @@ describe("importSde", () => {
     ]);
   }, 60_000);
 
+  it("lands the recipes and Jita's planets and stargates", async () => {
+    const { rows: schematics } = await pool.query("SELECT id FROM sde_planet_schematics");
+    expect(schematics.length).toBe(4);
+    const { rows: output } = await pool.query(
+      "SELECT schematic_id, type_id, is_input, quantity FROM sde_planet_schematic_types WHERE schematic_id = 66 AND type_id = 9832");
+    expect(output).toEqual([{ schematic_id: 66, type_id: 9832, is_input: false, quantity: 5 }]);
+    for (const table of ["sde_planets", "sde_stargates"]) {
+      const { rows } = await pool.query(`SELECT DISTINCT solar_system_id FROM ${table}`);
+      expect([table, rows]).toEqual([table, [{ solar_system_id: 30000142 }]]);
+    }
+  });
+
   it("recreates the indexes on the swapped-in tables", async () => {
     const { rows } = await pool.query<{ indexname: string }>(
       "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'sde_types' ORDER BY 1");
@@ -138,7 +155,7 @@ describe("importSde", () => {
     const { rows: before } = await pool.query<{ imported_at: Date }>("SELECT imported_at FROM sde_meta WHERE id = 1");
     await importSde(FIXTURE_ZIP, pool);
     const { rows: types } = await pool.query<{ count: string }>("SELECT count(*) FROM sde_types");
-    expect(Number(types[0].count)).toBe(10);
+    expect(Number(types[0].count)).toBe(65);
     const { rows: metas } = await pool.query<{ count: string }>("SELECT count(*) FROM sde_meta");
     expect(Number(metas[0].count)).toBe(1);
     const { rows: after } = await pool.query<{ imported_at: Date }>("SELECT imported_at FROM sde_meta WHERE id = 1");
@@ -149,7 +166,7 @@ describe("importSde", () => {
     const broken = await fixtureWithout(["types.jsonl"], "no-types.zip");
     await expect(importSde(broken, pool)).rejects.toThrow(/zip member not found: types\.jsonl/);
     const { rows } = await pool.query<{ count: string }>("SELECT count(*) FROM sde_types");
-    expect(Number(rows[0].count)).toBe(10);
+    expect(Number(rows[0].count)).toBe(65);
     const { rows: meta } = await pool.query<{ build_number: number }>("SELECT build_number FROM sde_meta WHERE id = 1");
     expect(meta[0].build_number).toBe(3484357);
   }, 120_000);
@@ -158,7 +175,7 @@ describe("importSde", () => {
     const broken = await fixtureWithout(["_sde.jsonl"], "no-sde.zip");
     await expect(importSde(broken, pool)).rejects.toThrow(/zip member not found: _sde\.jsonl/);
     const { rows } = await pool.query<{ count: string }>("SELECT count(*) FROM sde_types");
-    expect(Number(rows[0].count)).toBe(10);
+    expect(Number(rows[0].count)).toBe(65);
   }, 60_000);
 
   it("rejects an invalid releaseDate in _sde.jsonl before any staging work", async () => {
@@ -172,7 +189,7 @@ describe("importSde", () => {
     const { rows: schemas } = await pool.query("SELECT 1 FROM information_schema.schemata WHERE schema_name = 'sde_import'");
     expect(schemas.length).toBe(0);
     const { rows: types } = await pool.query<{ count: string }>("SELECT count(*) FROM sde_types");
-    expect(Number(types[0].count)).toBe(10);
+    expect(Number(types[0].count)).toBe(65);
   }, 60_000);
 
   it("leaves ANALYZE statistics on the swapped-in table", async () => {
@@ -214,6 +231,6 @@ describe("importSde", () => {
     const result = await importSde(FIXTURE_ZIP, pool);
     expect(result.buildNumber).toBe(3484357);
     const { rows: types } = await pool.query<{ count: string }>("SELECT count(*) FROM sde_types");
-    expect(Number(types[0].count)).toBe(10);
+    expect(Number(types[0].count)).toBe(65);
   }, 120_000);
 });

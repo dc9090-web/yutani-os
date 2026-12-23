@@ -20,8 +20,21 @@ const FULL_MEMBERS = [
 ];
 
 /** Rifter, Gyrostabilizer II, Gunnery, Small Hybrid Turret, Small Projectile Turret,
- *  Minmatar Frigate, Power Grid Management, CPU Management, Tritanium, Jita Trade Hub. */
-const TYPE_IDS = new Set([587, 519, 3300, 3301, 3302, 3329, 3413, 3426, 34, 52678]);
+ *  Minmatar Frigate, Power Grid Management, CPU Management, Tritanium, Jita Trade Hub,
+ *  then the eight planet types (all unpublished, so they are named here rather than scanned).
+ *  main() adds the extractors and everything the kept schematics reference. */
+const TYPE_IDS = new Set([
+  587, 519, 3300, 3301, 3302, 3329, 3413, 3426, 34, 52678,
+  11, 12, 13, 2014, 2015, 2016, 2017, 2063,
+]);
+
+/** Superconductors and Coolant… */
+const SCHEMATIC_IDS = new Set([65, 66]);
+/** …and whichever schematics output their shared input Water, and Coolant's Electrolytes. */
+const SCHEMATIC_OUTPUT_IDS = new Set([3645, 2390]);
+
+/** Extractors: every published type of the group is kept. */
+const EXTRACTOR_GROUP_ID = 1026;
 
 /** Effects kept regardless of whether an allow-listed type references them:
  *  754 shipHybridDamageBonusCF, 290 sharpshooter…, 146 damageMultiplierSkillBonus,
@@ -32,8 +45,8 @@ const EXTRA_EFFECT_IDS = [754, 290, 146, 92, 89, 5928];
 /** Kimotoro — contains Jita (30000142). */
 const CONSTELLATION_IDS = new Set([20000020]);
 
-/** Stations are kept by the system they orbit, not by their own id. */
-const STATION_SYSTEM_IDS = new Set([30000142]);
+/** Stations, planets and stargates are kept by the system they are in, not by their own id. Jita. */
+const OBJECT_SYSTEM_IDS = new Set([30000142]);
 
 function asArray(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
@@ -55,7 +68,17 @@ async function main(): Promise<void> {
   const dest = path.join(here, "..", "tests", "fixtures", "sde-mini.zip");
   await mkdir(path.dirname(dest), { recursive: true });
 
-  // Pass 1: which effects and solar systems does the allow-list pull in?
+  // Pass 1: which schematics, types, effects and solar systems does the allow-list pull in?
+  const schematicIds = new Set<number>(SCHEMATIC_IDS);
+  for await (const record of readJsonlMember(source, "planetSchematics.jsonl")) {
+    const id = record._key as number;
+    const types = asArray(record.types);
+    if (types.some((t) => t.isInput === false && SCHEMATIC_OUTPUT_IDS.has(t._key as number))) schematicIds.add(id);
+    if (schematicIds.has(id)) for (const t of types) TYPE_IDS.add(t._key as number);
+  }
+  for await (const record of readJsonlMember(source, "types.jsonl")) {
+    if (record.groupID === EXTRACTOR_GROUP_ID && record.published === true) TYPE_IDS.add(record._key as number);
+  }
   const effectIds = new Set<number>(EXTRA_EFFECT_IDS);
   for await (const record of readJsonlMember(source, "typeDogma.jsonl")) {
     if (!TYPE_IDS.has(record._key as number)) continue;
@@ -77,7 +100,10 @@ async function main(): Promise<void> {
   members.push(await member(source, "dogmaEffects", (r) => effectIds.has(r._key as number)));
   members.push(await member(source, "mapConstellations", (r) => CONSTELLATION_IDS.has(r._key as number)));
   members.push(await member(source, "mapSolarSystems", (r) => systemIds.has(r._key as number)));
-  members.push(await member(source, "npcStations", (r) => STATION_SYSTEM_IDS.has(r.solarSystemID as number)));
+  members.push(await member(source, "npcStations", (r) => OBJECT_SYSTEM_IDS.has(r.solarSystemID as number)));
+  members.push(await member(source, "planetSchematics", (r) => schematicIds.has(r._key as number)));
+  members.push(await member(source, "mapPlanets", (r) => OBJECT_SYSTEM_IDS.has(r.solarSystemID as number)));
+  members.push(await member(source, "mapStargates", (r) => OBJECT_SYSTEM_IDS.has(r.solarSystemID as number)));
   // Ship mastery: the allow-listed hulls' mastery rows, and the certificates those name.
   const certificateIds = new Set<number>();
   for await (const record of readJsonlMember(source, "masteries.jsonl")) {
