@@ -1,6 +1,6 @@
-import { getPiExtractorRows, getPiProductRows, getPiSchematicRows, type PiProductRow, type PiSchematicRow } from "../db/pi.js";
+import { getPiCharacterSkillRows, getPiExtractorRows, getPiProductRows, getPiSchematicRows, type PiProductRow, type PiSchematicRow } from "../db/pi.js";
 import { PI_GROUP_TIERS } from "../pi/groups.js";
-import type { PiMarketData, PiPlanetType, PiPrice, PiProduct, PiRecipe } from "../pi/types.js";
+import type { PiMarketData, PiPlanetType, PiPrice, PiProduct, PiRecipe, PlannerCharacter } from "../pi/types.js";
 
 const num = (v: string | null): number | null => (v === null ? null : Number(v));
 /** A price of zero or less is no price. */
@@ -74,4 +74,17 @@ export async function loadPiMarket(): Promise<PiMarketData> {
     planetTypes: [...planets.values()].sort((a, b) => a.name.localeCompare(b.name)),
     pricesAsOf: dates[0] ?? null,
   };
+}
+
+export async function loadPlannerCharacters(): Promise<PlannerCharacter[]> {
+  return (await getPiCharacterSkillRows()).map((row) => ({
+    id: Number(row.id),
+    name: row.name,
+    ccLevel: row.commandCenterUpgrades,
+    // One colony without the skill, one more per level.
+    planets: row.consolidation + 1,
+    customsCodeExpertise: row.customsCodeExpertise,
+    accounting: row.accounting,
+    brokerRelations: row.brokerRelations,
+  }));
 }

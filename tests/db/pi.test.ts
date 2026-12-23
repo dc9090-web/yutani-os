@@ -4,7 +4,8 @@ import { resetDb, resetSde } from "./helpers.js";
 import { closePool } from "../../src/lib/db/client.js";
 import { importSde } from "../../src/lib/sde/import.js";
 import { FIXTURE_ZIP } from "../sde/fixture.js";
-import { loadPiMarket } from "../../src/lib/pages/pi.js";
+import { upsertCharacter } from "../../src/lib/db/characters.js";
+import { loadPiMarket, loadPlannerCharacters } from "../../src/lib/pages/pi.js";
 
 const COOLANT = 9832;
 const WATER = 3645;
@@ -126,5 +127,46 @@ describe("loadPiMarket", () => {
   it("is empty before the game data is imported", async () => {
     await resetSde(pool);
     expect(await loadPiMarket()).toEqual({ products: [], planetTypes: [], pricesAsOf: null });
+  });
+});
+
+describe("loadPlannerCharacters", () => {
+  // Past the int4 range, as newer EVE character ids are.
+  const SASHA = 2_150_000_001;
+  const TRILL = 1;
+
+  beforeEach(async () => { await pool.query("TRUNCATE characters CASCADE"); });
+
+  async function character(id: number, name: string): Promise<void> {
+    await upsertCharacter({ id, name, refreshTokenEnc: "enc", scopes: ["esi-skills.read_skills.v1"] });
+  }
+
+  /** `active` is the level that counts; `trained` can be higher on an Alpha clone. */
+  async function skill(characterId: number, skillId: number, active: number, trained = active): Promise<void> {
+    await pool.query(
+      `INSERT INTO character_skills (character_id, skill_id, trained_level, active_level, skillpoints)
+       VALUES ($1, $2, $3, $4, 1000)`,
+      [characterId, skillId, trained, active]);
+  }
+
+  it("reads each character's five skills at their active level, ordered by name", async () => {
+    await character(TRILL, "Trill");
+    await character(SASHA, "Sasha");
+    await skill(TRILL, 3300, 5); // Gunnery: not a skill the planner reads
+    await skill(SASHA, 2495, 5);
+    await skill(SASHA, 2505, 4, 5);
+    await skill(SASHA, 33467, 3);
+    await skill(SASHA, 16622, 2);
+    await skill(SASHA, 3446, 1);
+
+    // toEqual on the whole array: no token or scope field comes along.
+    expect(await loadPlannerCharacters()).toEqual([
+      { id: SASHA, name: "Sasha", ccLevel: 4, planets: 6, customsCodeExpertise: 3, accounting: 2, brokerRelations: 1 },
+      { id: TRILL, name: "Trill", ccLevel: 0, planets: 1, customsCodeExpertise: 0, accounting: 0, brokerRelations: 0 },
+    ]);
+  });
+
+  it("is empty with no characters", async () => {
+    expect(await loadPlannerCharacters()).toEqual([]);
   });
 });

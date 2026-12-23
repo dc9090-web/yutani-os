@@ -47,3 +47,15 @@ export interface PiMarketData {
 }
 
 export type PiPriceMode = "sell" | "buy" | "split";
+
+export interface PlannerCharacter {
+  id: number;
+  name: string;
+  /** Command Center Upgrades level, 0..5. */
+  ccLevel: number;
+  /** Colonies allowed: Interplanetary Consolidation + 1. */
+  planets: number;
+  customsCodeExpertise: number;
+  accounting: number;
+  brokerRelations: number;
+}

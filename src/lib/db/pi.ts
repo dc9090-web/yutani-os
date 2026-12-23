@@ -35,6 +35,23 @@ export interface PiExtractorRow {
   planetName: string;
 }
 
+/** One character's levels in the skills the planner reads. The bigint `id` stays the string `pg` returns. */
+export interface PiCharacterSkillRow {
+  id: string;
+  name: string;
+  consolidation: number;
+  commandCenterUpgrades: number;
+  customsCodeExpertise: number;
+  accounting: number;
+  brokerRelations: number;
+}
+
+const INTERPLANETARY_CONSOLIDATION = 2495;
+const COMMAND_CENTER_UPGRADES = 2505;
+const CUSTOMS_CODE_EXPERTISE = 33467;
+const ACCOUNTING = 16622;
+const BROKER_RELATIONS = 3446;
+
 const EXTRACTOR_GROUP_ID = 1026;
 const HARVESTER_TYPE_ATTRIBUTE = 709;
 const PLANET_RESTRICTION_ATTRIBUTE = 1632;
@@ -73,5 +90,22 @@ export async function getPiExtractorRows(): Promise<PiExtractorRow[]> {
      JOIN sde_types planet ON planet.id = p.value::int
      WHERE e.group_id = $1 AND e.published`,
     [EXTRACTOR_GROUP_ID, HARVESTER_TYPE_ATTRIBUTE, PLANET_RESTRICTION_ATTRIBUTE]);
+  return rows;
+}
+
+/** Every character by name. A skill the character does not have is level 0. */
+export async function getPiCharacterSkillRows(): Promise<PiCharacterSkillRow[]> {
+  const level = (param: number) => `COALESCE(MAX(s.active_level) FILTER (WHERE s.skill_id = $${param}), 0)::int`;
+  const { rows } = await getPool().query<PiCharacterSkillRow>(
+    `SELECT c.id, c.name,
+       ${level(1)} AS consolidation,
+       ${level(2)} AS "commandCenterUpgrades",
+       ${level(3)} AS "customsCodeExpertise",
+       ${level(4)} AS accounting,
+       ${level(5)} AS "brokerRelations"
+     FROM characters c LEFT JOIN character_skills s ON s.character_id = c.id
+     GROUP BY c.id
+     ORDER BY c.name, c.id`,
+    [INTERPLANETARY_CONSOLIDATION, COMMAND_CENTER_UPGRADES, CUSTOMS_CODE_EXPERTISE, ACCOUNTING, BROKER_RELATIONS]);
   return rows;
 }
