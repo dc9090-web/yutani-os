@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { resetDb, resetSde } from "../db/helpers.js";
 import { PLANETS_SCOPE } from "../../src/lib/auth/sso.js";
 import { upsertCharacter } from "../../src/lib/db/characters.js";
+import { createTag, setCharacterTags } from "../../src/lib/db/tags.js";
 import { closePool } from "../../src/lib/db/client.js";
 import { getPlanetsById, getTypeGroups } from "../../src/lib/db/pi.js";
 import { replaceColonies, type ColonyPinRow, type ColonyWrite } from "../../src/lib/db/pi-colonies.js";
@@ -38,7 +39,7 @@ beforeAll(async () => {
   }
 }, 120_000);
 beforeEach(async () => {
-  await pool.query("TRUNCATE characters, pi_planet_observations, pi_resource_observations CASCADE");
+  await pool.query("TRUNCATE characters, character_tags, pi_planet_observations, pi_resource_observations CASCADE");
   await upsertCharacter({ id: ZED, name: "Zed", refreshTokenEnc: "enc", scopes: [] });
   await upsertCharacter({ id: ANN, name: "Ann", refreshTokenEnc: "enc", scopes: [PLANETS_SCOPE] });
 });
@@ -81,6 +82,26 @@ describe("loadPiColonies", () => {
       { id: ZED, name: "Zed", planets: 1, hasScope: false, checkedAt: null },
     ]);
     expect(colonies).toEqual([]);
+  });
+
+  it("lists only the characters tagged PI once anyone is, in whatever case the tag is written", async () => {
+    const tag = await createTag("pi");
+    await setCharacterTags(ANN, [tag.id]);
+    expect((await loadPiColonies()).characters.map((c) => c.name)).toEqual(["Ann"]);
+  });
+
+  it("keeps an untagged character that runs a colony", async () => {
+    const [tag, other] = [await createTag("PI"), await createTag("Mining")];
+    await setCharacterTags(ANN, [tag.id]);
+    await setCharacterTags(ZED, [other.id]);
+    expect((await loadPiColonies()).characters.map((c) => c.name)).toEqual(["Ann"]);
+    await replaceColonies(ZED, [colony()]);
+    expect((await loadPiColonies()).characters.map((c) => c.name)).toEqual(["Ann", "Zed"]);
+  });
+
+  it("lists everyone while only other tags are in use", async () => {
+    await setCharacterTags(ZED, [(await createTag("Mining")).id]);
+    expect((await loadPiColonies()).characters.map((c) => c.name)).toEqual(["Ann", "Zed"]);
   });
 
   it("names a colony's planet, system and type", async () => {

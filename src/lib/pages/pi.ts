@@ -7,6 +7,7 @@ import {
 } from "../db/pi.js";
 import { getColonies, getColonyChecks, type ColonyPinRow } from "../db/pi-colonies.js";
 import { getObservations } from "../db/pi-observations.js";
+import { tagsByCharacter } from "../db/tags.js";
 import { colonyReadings } from "../pi/colonies/readings.js";
 import type { Colony, ColonyExtractor, ColonyFactoryGroup, PiColoniesData } from "../pi/colonies/types.js";
 import { planetLabel } from "../pi/format.js";
@@ -48,6 +49,9 @@ function recipesByOutput(rows: PiSchematicRow[]): Map<number, PiRecipe> {
     { cycleSeconds: r.cycleSeconds, outputQuantity: r.quantity, inputs: inputs.get(r.schematicId) ?? [] },
   ]));
 }
+
+/** The tag, in lower case, that marks a character as one that does PI. */
+const PI_TAG = "pi";
 
 /** Everything the PI page shows. Empty until the game data, recipes included, is imported. */
 export async function loadPiMarket(): Promise<PiMarketData> {
@@ -164,8 +168,8 @@ function stockOf(pins: ColonyPinRow[]): Colony["stock"] {
 
 /** Every character's colonies as last stored, with the names the game data has for them. */
 export async function loadPiColonies(): Promise<PiColoniesData> {
-  const [characters, skilled, checks, rows, schematicRows] = await Promise.all([
-    listCharacters(), loadPlannerCharacters(), getColonyChecks(), getColonies(), getPiSchematicRows(),
+  const [characters, skilled, checks, rows, schematicRows, tags] = await Promise.all([
+    listCharacters(), loadPlannerCharacters(), getColonyChecks(), getColonies(), getPiSchematicRows(), tagsByCharacter(),
   ]);
   const [planetRows, systemRows, groups] = await Promise.all([
     getPlanetsById([...new Set(rows.map((c) => c.planetId))]),
@@ -200,8 +204,15 @@ export async function loadPiColonies(): Promise<PiColoniesData> {
     };
   });
 
+  // The owner tags the characters that do PI. Once anyone has the tag, the rest are left off the tab,
+  // save one that runs a colony all the same.
+  const tagged = new Set([...tags].filter(([, names]) => names.some((n) => n.toLowerCase() === PI_TAG)).map(([id]) => id));
+  const owners = new Set(rows.map((c) => c.characterId));
+  const shown = (id: number) => tagged.size === 0 || tagged.has(id) || owners.has(id);
+
   return {
     characters: characters
+      .filter((c) => shown(c.id))
       .map((c) => ({
         id: c.id,
         name: c.name,
