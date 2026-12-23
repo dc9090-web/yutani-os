@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { lowsecSystem, PLANET_AB, RA } from "../../pi/planner/fixtures.js";
+import { lowsecSystem, PLANET_AB, RA, RB } from "../../pi/planner/fixtures.js";
 import { bodyOf, cell, NO_OBSERVATIONS, show, stubEndpoint, systemRow } from "./support.js";
 
 const planets = () => screen.queryByRole("table", { name: /^Planets in/ });
@@ -182,6 +182,21 @@ describe("SystemPlanets", () => {
     await waitFor(() => expect(cell(planetRow("Poor I"), "Profit")).toBe(profit));
     expect(line()).toHaveTextContent("from Ann's colony");
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a colony's reading when another resource of its planet is saved", async () => {
+    const fetch = stubEndpoint();
+    show({ observations: { planets: [], resources: [{ planetId: 301, typeId: RA, unitsPerHour: 9000, heads: 4, programHours: 72, colony: { characterName: "Ann" } }] } });
+    pick("Poor");
+    const profit = cell(planetRow("Poor I"), "Profit");
+    const raw = within(screen.getByRole("group", { name: "Raw B, Poor I" }));
+    fireEvent.change(raw.getByLabelText("Units per hour"), { target: { value: "90000" } });
+    fireEvent.change(raw.getByLabelText("Heads"), { target: { value: "10" } });
+    enter(raw.getByLabelText(/^Program/), "72");
+    await waitFor(() => expect(cell(planetRow("Poor I"), "Profit")).not.toBe(profit));
+    expect(bodyOf(fetch)).toEqual({ kind: "resource", planetId: 301, typeId: RB, value: { unitsPerHour: 90_000, heads: 10, programHours: 72 } });
+    expect(screen.getByRole("group", { name: "Raw A, Poor I" })).toHaveTextContent("from Ann's colony");
+    expect(raw.getByLabelText("Units per hour")).toHaveValue("90000");
   });
 
   it.each([

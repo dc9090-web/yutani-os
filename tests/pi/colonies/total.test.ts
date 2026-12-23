@@ -25,8 +25,24 @@ describe("coloniesPerDay", () => {
   it("adds up the colonies' values at the given moment", () => {
     // 170973 units in 72 hours are 56991 a day, sold at 2 and at 4.
     const two = [colony({ extractors: [extractor(1)] }), colony({ planetId: 101, extractors: [extractor(2)] })];
-    expect(coloniesPerDay(two, products, T0 + HOUR)).toBeCloseTo(56_991 * 6, 4);
-    expect(coloniesPerDay(two, products, T0 + 80 * HOUR)).toBe(0);
+    const total = coloniesPerDay(two, products, T0 + HOUR)!;
+    expect(total.perDay).toBeCloseTo(56_991 * 6, 4);
+    expect(total.someUnpriced).toBe(false);
+    // Every program has ended: nothing is made, and that is known.
+    expect(coloniesPerDay(two, products, T0 + 80 * HOUR)).toEqual({ perDay: 0, someUnpriced: false });
+  });
+
+  it("is unknown, not zero, when nothing made has a price", () => {
+    const unpriced = products.map((p) => ({ ...p, price: null }));
+    expect(coloniesPerDay([colony({ extractors: [extractor(1)] })], unpriced, T0)).toEqual({ perDay: null, someUnpriced: true });
+  });
+
+  it("adds up what has a price and says some has none", () => {
+    const some = products.map((p) => (p.typeId === 2 ? { ...p, price: null } : p));
+    const two = [colony({ extractors: [extractor(1)] }), colony({ planetId: 101, extractors: [extractor(2)] })];
+    const total = coloniesPerDay(two, some, T0)!;
+    expect(total.perDay).toBeCloseTo(56_991 * 2, 4);
+    expect(total.someUnpriced).toBe(true);
   });
 });
 

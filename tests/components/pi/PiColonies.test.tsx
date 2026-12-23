@@ -57,18 +57,37 @@ describe("PiColonies", () => {
     show([extraction, factory], priced({ [RA]: { sell: 5, buy: 0.0001 } }));
     expect(figure("Colonies")).toHaveTextContent("2 of 12");
     expect(figure("Next")).toHaveTextContent("Bob · Jita V · Inputs ran out 2 h ago");
-    expect(figure("Estimated a day")).toHaveTextContent(/912k\s*before customs tax and fees$/);
+    expect(figure("Estimated ISK a day")).toHaveTextContent(/912k\s*before customs tax and fees$/);
   });
 
   it("shows a dash, not zero, for goods without a price, and says the total leaves them out", () => {
     show();
     expect(cell(rows()[1]!, "ISK a day")).toBe("—");
-    expect(figure("Estimated a day")).toHaveTextContent(/912k\s*before customs tax and fees · some goods have no price$/);
+    expect(figure("Estimated ISK a day")).toHaveTextContent(/912k\s*before customs tax and fees · some goods have no price$/);
   });
 
   it("does not estimate a total when nothing the colonies make has a price", () => {
     show([extraction]);
-    expect(figure("Estimated a day")).toHaveTextContent(/^Estimated a day\s*—\s*before customs tax and fees · some goods have no price$/);
+    expect(figure("Estimated ISK a day")).toHaveTextContent(/^Estimated ISK a day\s*—\s*before customs tax and fees · some goods have no price$/);
+  });
+
+  it("shows a dash, never a loss, when the export has no price but the imports do", () => {
+    show([factory], priced({ [XAB]: { sell: 11_700, buy: null } }));
+    expect(cell(rows()[0]!, "ISK a day")).toBe("—");
+    expect(figure("Estimated ISK a day")).toHaveTextContent(/—\s*before customs tax and fees · some goods have no price$/);
+    expect(screen.queryByText("* leaves out goods with no price")).toBeNull();
+  });
+
+  it("marks a figure that leaves out an import without a price", () => {
+    show([factory], priced({ [PB]: { sell: null, buy: 390 } }));
+    expect(cell(rows()[0]!, "ISK a day")).toBe("1.78M*");
+    expect(screen.getByText("* leaves out goods with no price")).toBeInTheDocument();
+  });
+
+  it("says under the table what the figures leave out", () => {
+    show();
+    expect(screen.getByText("ISK a day is before customs tax and fees.")).toBeInTheDocument();
+    expect(screen.queryByText("* leaves out goods with no price")).toBeNull();
   });
 
   it("gives each character's slots and last check, and asks those without the scope to log in", () => {
@@ -137,7 +156,7 @@ describe("PiColonies", () => {
     expect(screen.getByText("No colonies yet. When a character sets one up in game, it appears here within about half an hour.")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(figure("Colonies")).toHaveTextContent("0 of 12");
-    expect(figure("Estimated a day")).toHaveTextContent(/—\s*before customs tax and fees$/);
+    expect(figure("Estimated ISK a day")).toHaveTextContent(/—\s*before customs tax and fees$/);
   });
 
   it("turns from ends to ended as the minutes pass", () => {

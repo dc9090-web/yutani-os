@@ -1,5 +1,6 @@
 "use client";
 import type { ReactNode, Ref } from "react";
+import type { ColoniesTotal } from "../../lib/pi/colonies/total.js";
 import { piMoney } from "../../lib/pi/format.js";
 import type { ProductIndex } from "../../lib/pi/planner/fit.js";
 import type { Plan, PlanSlot, PlanWarning } from "../../lib/pi/planner/plan.js";
@@ -79,12 +80,17 @@ export function Warnings({ warnings, index, settings, systems }: {
   );
 }
 
+function coloniesText({ perDay, someUnpriced }: ColoniesTotal): string {
+  const figure = perDay === null ? "—" : piMoney(perDay);
+  return `Your colonies now make about ${figure} a day, before customs tax and fees.${someUnpriced ? " Some goods have no price." : ""}`;
+}
+
 /** "The plan": what each of the selected characters' planets should run, and what that comes to. */
 export function PlanSection({ plan, coloniesPerDay, settings, index, systems, selectedKey, opener, onSelect }: {
   /** Null when nobody is selected. */
   plan: Plan | null;
-  /** What the colonies make now, in ISK; null when there are none. */
-  coloniesPerDay: number | null;
+  /** What the colonies make now; null when there are none. */
+  coloniesPerDay: ColoniesTotal | null;
   settings: PlannerSettings;
   index: ProductIndex;
   /** Those in use. */
@@ -104,7 +110,7 @@ export function PlanSection({ plan, coloniesPerDay, settings, index, systems, se
         <>
           <Totals plan={plan} />
           {coloniesPerDay === null ? null : (
-            <div className="pi-foot"><p>{`Your colonies now make about ${piMoney(coloniesPerDay)} a day, before customs tax and fees.`}</p></div>
+            <div className="pi-foot"><p>{coloniesText(coloniesPerDay)}</p></div>
           )}
           <Warnings warnings={plan.warnings} index={index} settings={settings} systems={systems} />
           {plan.characters.map(({ character, slots, empty }) => (

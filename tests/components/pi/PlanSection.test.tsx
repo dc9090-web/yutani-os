@@ -48,11 +48,19 @@ describe("PlanSection", () => {
   });
 
   it("says what the colonies make now, when there are any", () => {
-    const { unmount } = show({ coloniesPerDay: 4_930_000 });
+    const { unmount } = show({ coloniesPerDay: { perDay: 4_930_000, someUnpriced: false } });
     expect(within(section()).getByText("Your colonies now make about 4.93M a day, before customs tax and fees.")).toBeInTheDocument();
     unmount();
     show({ coloniesPerDay: null });
     expect(section()).not.toHaveTextContent("Your colonies");
+  });
+
+  it.each([
+    [4_930_000, "4.93M"],
+    [null, "—"],
+  ])("says that some goods have no price, with %s a day", (perDay, figure) => {
+    show({ coloniesPerDay: { perDay, someUnpriced: true } });
+    expect(within(section()).getByText(`Your colonies now make about ${figure} a day, before customs tax and fees. Some goods have no price.`)).toBeInTheDocument();
   });
 
   it("says where each planet is", () => {

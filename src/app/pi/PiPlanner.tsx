@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import type { ColoniesTotal } from "../../lib/pi/colonies/total.js";
 import { indexProducts } from "../../lib/pi/planner/fit.js";
 import { indexObservations } from "../../lib/pi/planner/observations.js";
 import { DEFAULT_SETTINGS, parseSettings, type PlannerSettings } from "../../lib/pi/planner/settings.js";
@@ -38,8 +39,8 @@ export function PiPlanner({ market, characters, systems, observations: loaded, c
   systems: PiSystem[];
   /** The readings, typed and from colonies, when the page was loaded. */
   observations: PiObservations;
-  /** What the colonies make now, in ISK; null when there are none. */
-  coloniesPerDay: number | null;
+  /** What the colonies make now; null when there are none. */
+  coloniesPerDay: ColoniesTotal | null;
 }) {
   const [settings, setSettings] = useState<PlannerSettings>(DEFAULT_SETTINGS);
   const { selected: open, select, opener, close } = usePanel<Open>();

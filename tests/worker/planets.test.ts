@@ -84,6 +84,13 @@ describe("planets job", () => {
     await h.run();
     expect(h.writes[0].colonies[0].pins[1].cycleSeconds).toBe(1800);
   });
+  it.each([[899, 53_940], [900, 900]])("stores a cycle time of %i as %i seconds", async (given, stored) => {
+    const detail = esiFixture<Detail>("planet-detail");
+    detail.pins[1].extractor_details!.cycle_time = given;
+    const h = harness([PLANETS_SCOPE], detail);
+    await h.run();
+    expect(h.writes[0].colonies[0].pins[1].cycleSeconds).toBe(stored);
+  });
   it("writes an empty list when there are no colonies, so the check is stamped", async () => {
     const h = harness([PLANETS_SCOPE], esiFixture("planet-detail"), []);
     await h.run();

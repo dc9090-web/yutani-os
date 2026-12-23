@@ -31,10 +31,9 @@ export interface FailedSave { row: string; planetId: number; typeId: number | nu
 
 /**
  * The owner's readings, replaced by the full set each successful save answers with, and the colonies' own,
- * which stay. Saves go out one at
- * a time: an answer that came late would otherwise bring back what a newer one has replaced. A failure
- * is kept, because its row may no longer be shown, until that row is saved or `forget` is called for it:
- * its edit was taken back, or the owner dismissed the message.
+ * which stay. Saves go out one at a time: an answer that came late would otherwise bring back what a
+ * newer one has replaced. A failure is kept, because its row may no longer be shown, until that row is
+ * saved or `forget` is called for it: its edit was taken back, or the owner dismissed the message.
  */
 export function useObservations(initial: PiObservations): {
   observations: PiObservations;

@@ -2,6 +2,7 @@
 import { vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { PiPlanner } from "../../../src/app/pi/PiPlanner.js";
+import type { ColoniesTotal } from "../../../src/lib/pi/colonies/total.js";
 import type { ObservationWrite } from "../../../src/lib/pi/planner/observations.js";
 import type { PiMarketData, PiObservations, PiPrice, PiSystem, PlannerCharacter } from "../../../src/lib/pi/types.js";
 import {
@@ -40,7 +41,7 @@ export function show({ map = systems, observations = NO_OBSERVATIONS, data = mar
   observations?: PiObservations;
   data?: PiMarketData;
   characters?: PlannerCharacter[];
-  coloniesPerDay?: number | null;
+  coloniesPerDay?: ColoniesTotal | null;
 } = {}) {
   return render(<PiPlanner market={data} characters={characters} systems={map} observations={observations} coloniesPerDay={coloniesPerDay} />);
 }

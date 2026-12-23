@@ -27,7 +27,7 @@ export function colony(over: Partial<Colony> = {}): Colony {
   };
 }
 
-/** Raw R (1) and S (2); P1 A (10) from R and B (11) from S; P2 C (20) from A and B. */
+/** Raw R (1) and S (2); P1 A (10) from R and B (11) from S; P2 C (20) and D (21), each from A and B. */
 export const INDEX: RecipeIndex = new Map(
   ([
     [1, 0, null],
@@ -35,5 +35,6 @@ export const INDEX: RecipeIndex = new Map(
     [10, 1, { cycleSeconds: 1800, outputQuantity: 20, inputs: [{ typeId: 1, quantity: 3000 }] }],
     [11, 1, { cycleSeconds: 1800, outputQuantity: 20, inputs: [{ typeId: 2, quantity: 3000 }] }],
     [20, 2, { cycleSeconds: 3600, outputQuantity: 5, inputs: [{ typeId: 10, quantity: 40 }, { typeId: 11, quantity: 40 }] }],
+    [21, 2, { cycleSeconds: 3600, outputQuantity: 5, inputs: [{ typeId: 10, quantity: 40 }, { typeId: 11, quantity: 40 }] }],
   ] as const).map(([typeId, tier, recipe]) => [typeId, { typeId, tier, recipe: recipe && { ...recipe, inputs: [...recipe.inputs] } }]),
 );

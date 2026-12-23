@@ -713,6 +713,7 @@ a:not([class]):hover { color: var(--yo-text); }
   .pi-table td.pi-num:not(:has(.pi-asterisk)) { padding-right: 22px; }
   /* Not sorted by its headers, so it has no mark to leave room for. */
   .pi-table.is-colonies td.pi-num { padding-right: 8px; }
+  .is-colonies .pi-asterisk { margin-right: -14px; }
 }
 /* Not enough room for one line a row: headers and cells wrap, so every column stays in view. */
 @media (min-width: 761px) and (max-width: 1359px) {

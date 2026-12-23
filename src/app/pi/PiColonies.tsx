@@ -3,7 +3,7 @@ import { useEffect, useMemo, type ReactNode, type Ref } from "react";
 import { colonyFlow, type ColonyFlow } from "../../lib/pi/colonies/flow.js";
 import { programOf } from "../../lib/pi/colonies/program.js";
 import { byAttention, colonyAttention, type Attention } from "../../lib/pi/colonies/status.js";
-import { indexesOf } from "../../lib/pi/colonies/total.js";
+import { indexesOf, totalValue } from "../../lib/pi/colonies/total.js";
 import type { Colony, ColonyCharacter, PiColoniesData } from "../../lib/pi/colonies/types.js";
 import { colonyValue } from "../../lib/pi/colonies/value.js";
 import { piMoney } from "../../lib/pi/format.js";
@@ -13,7 +13,7 @@ import { relativeTime, secClass, secText } from "../../lib/view/format.js";
 import { attentionText } from "./colony-words.js";
 import { ColonyPanel } from "./ColonyPanel.js";
 import { isDocked, usePanel } from "./PanelShell.js";
-import { RankingRow } from "./Ranking.js";
+import { Mark, RankingRow } from "./Ranking.js";
 import { ScopeNotice } from "./ScopeNotice.js";
 import { useNow } from "./use-now.js";
 import { nameOf } from "./words.js";
@@ -28,7 +28,7 @@ interface Row {
   attention: Attention;
   /** `attention` in words. */
   needs: string;
-  /** ISK a day; null when nothing that goes in or out has a price. */
+  /** ISK a day; null when no export has a price. */
   perDay: number | null;
   unpriced: number[];
 }
@@ -38,11 +38,10 @@ function rowsAt(colonies: Colony[], { recipes, prices }: ReturnType<typeof index
     const flow = colonyFlow(colony, recipes, now);
     const attention = colonyAttention(colony, flow, now);
     const { perDay, unpriced } = colonyValue(flow, prices);
-    const priced = [...flow.exports, ...flow.imports].some((line) => !unpriced.includes(line.typeId));
     return {
       key: `${colony.characterId}:${colony.planetId}`, colony, flow, attention,
       needs: attentionText(attention, now, flow.unknownFactories > 0),
-      perDay: priced ? perDay : null, unpriced,
+      perDay, unpriced,
     };
   }).sort(byAttention);
 }
@@ -60,10 +59,7 @@ function Figure({ label, note, children }: { label: string; note?: string; child
 /** Slots in use, the colony to open next and the estimate, then each character's own slots and last check. */
 function Summary({ rows, characters, now }: { rows: Row[]; characters: ColonyCharacter[]; now: number }) {
   const next = rows.find((r) => r.attention.atMs !== null);
-  const someUnpriced = rows.some((r) => r.unpriced.length > 0);
-  // With goods made but none priced, the total is unknown, not zero.
-  const unknown = rows.length === 0 || (someUnpriced && rows.every((r) => r.perDay === null));
-  const total = rows.reduce((sum, r) => sum + (r.perDay ?? 0), 0);
+  const { perDay, someUnpriced } = totalValue(rows);
   const used = (id: number) => rows.filter((r) => r.colony.characterId === id).length;
 
   return (
@@ -71,8 +67,8 @@ function Summary({ rows, characters, now }: { rows: Row[]; characters: ColonyCha
       <dl className="pi-figures">
         <Figure label="Colonies"><span className="yo-mono">{`${rows.length} of ${characters.reduce((sum, c) => sum + c.planets, 0)}`}</span></Figure>
         <Figure label="Next">{next === undefined ? DASH : `${next.colony.characterName} · ${next.colony.planetName} · ${next.needs}`}</Figure>
-        <Figure label="Estimated a day" note={`before customs tax and fees${someUnpriced ? " · some goods have no price" : ""}`}>
-          <span className="yo-mono">{unknown ? DASH : piMoney(total)}</span>
+        <Figure label="Estimated ISK a day" note={`before customs tax and fees${someUnpriced ? " · some goods have no price" : ""}`}>
+          <span className="yo-mono">{rows.length === 0 || perDay === null ? DASH : piMoney(perDay)}</span>
         </Figure>
       </dl>
       <ul className="pi-notes" aria-label="Characters">
@@ -85,6 +81,9 @@ function Summary({ rows, characters, now }: { rows: Row[]; characters: ColonyCha
     </section>
   );
 }
+
+/** Whether the row shows a figure that is short of some goods. */
+const leavesOut = ({ perDay, unpriced }: Row): boolean => perDay !== null && unpriced.length > 0;
 
 /** Names of the goods, comma-separated, each once; a dash for none. */
 const goods = (typeIds: number[], index: ProductIndex): string =>
@@ -119,7 +118,8 @@ function ColoniesTable({ rows, index, now, selectedKey, opener, onSelect }: {
           </tr>
         </thead>
         <tbody role="rowgroup">
-          {rows.map(({ key, colony, flow, attention, needs, perDay }) => {
+          {rows.map((row) => {
+            const { key, colony, flow, attention, needs, perDay } = row;
             const selected = key === selectedKey;
             const extracted = colony.extractors.flatMap((e) => programOf(e)?.productTypeId ?? []);
             return (
@@ -137,6 +137,7 @@ function ColoniesTable({ rows, index, now, selectedKey, opener, onSelect }: {
                 <td role="cell" className="pi-needs" data-label="Needs you"><span className={`pi-attention-${attention.state}`}>{needs}</span></td>
                 <td role="cell" className="pi-num pi-main" data-label="ISK a day">
                   {perDay === null ? DASH : <span className={perDay < 0 ? "yo-bad" : undefined}>{piMoney(perDay)}</span>}
+                  {leavesOut(row) ? <Mark on /> : null}
                 </td>
                 <td role="cell" className="pi-num" data-label="Seen in game">{relativeTime(new Date(colony.lastUpdate), new Date(now))}</td>
               </RankingRow>
@@ -145,7 +146,11 @@ function ColoniesTable({ rows, index, now, selectedKey, opener, onSelect }: {
         </tbody>
       </table>
       <div className="pi-foot">
-        <p>EVE only updates a colony when you open that planet in game, so stock is as of &quot;Seen in game&quot;. Extractor timers stay exact.</p>
+        <div>
+          {rows.some(leavesOut) ? <p>* leaves out goods with no price</p> : null}
+          <p>ISK a day is before customs tax and fees.</p>
+          <p>EVE only updates a colony when you open that planet in game, so stock is as of &quot;Seen in game&quot;. Extractor timers stay exact.</p>
+        </div>
       </div>
     </section>
   );

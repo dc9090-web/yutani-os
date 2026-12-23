@@ -41,6 +41,24 @@ describe("colonyFlow", () => {
     expect(flow.exports.map((l) => l.typeId)).toEqual([1, 20]);
   });
 
+  it("serves the lower type id first when two products of a tier share an input made here", () => {
+    const flow = colonyFlow(
+      colony({
+        extractors: [rich],
+        factories: [{ outputTypeId: 21, count: 2 }, { outputTypeId: 20, count: 1 }, { outputTypeId: 10, count: 2 }],
+      }),
+      INDEX,
+      T0,
+    );
+    // 1920 of A a day is 48 runs: C takes its full 24, which leaves D 24 of its 48.
+    expect(flow.factories).toEqual([
+      { outputTypeId: 10, count: 2, share: 1 },
+      { outputTypeId: 20, count: 1, share: 1 },
+      { outputTypeId: 21, count: 2, share: 0.5 },
+    ]);
+    expect(flow.exports.map((l) => l.typeId)).toEqual([1, 20, 21]);
+  });
+
   it("starves the factories of an expired extractor without importing for it", () => {
     const flow = colonyFlow(colony({ extractors: [rich], factories: [{ outputTypeId: 10, count: 2 }] }), INDEX, T0 + 100 * HOUR);
     expect(flow.factories).toEqual([{ outputTypeId: 10, count: 2, share: 0 }]);
