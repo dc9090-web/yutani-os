@@ -59,3 +59,17 @@ export interface PlannerCharacter {
   accounting: number;
   brokerRelations: number;
 }
+
+export interface PiSystemPlanet { id: number; typeId: number; /** 1-based celestial index. */ index: number }
+
+export interface PiSystem {
+  id: number;
+  name: string;
+  security: number;
+  /** Stargate jumps from Jita on a shortest route. */
+  jumps: number;
+  /** Systems entered on that route that are not high-sec, the destination included. */
+  lowsecJumps: number;
+  /** Planets of the eight PI planet types, by index. */
+  planets: PiSystemPlanet[];
+}

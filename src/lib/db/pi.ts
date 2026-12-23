@@ -109,3 +109,26 @@ export async function getPiCharacterSkillRows(): Promise<PiCharacterSkillRow[]> 
     [INTERPLANETARY_CONSOLIDATION, COMMAND_CENTER_UPGRADES, CUSTOMS_CODE_EXPERTISE, ACCOUNTING, BROKER_RELATIONS]);
   return rows;
 }
+
+/** One [origin, destination] pair per stargate. */
+export async function getStargateEdges(): Promise<[number, number][]> {
+  const { rows } = await getPool().query<{ from: number; to: number }>(
+    `SELECT solar_system_id AS "from", destination_system_id AS "to" FROM sde_stargates`);
+  return rows.map((r) => [r.from, r.to]);
+}
+
+export async function getSystemRows(ids: number[]): Promise<{ id: number; name: string; security: number }[]> {
+  const { rows } = await getPool().query<{ id: number; name: string; security: number }>(
+    `SELECT id, name, COALESCE(security_status, 0) AS security
+     FROM sde_solar_systems WHERE id = ANY($1::int[])`, [ids]);
+  return rows;
+}
+
+/** By system, then celestial index. */
+export async function getPlanetRows(systemIds: number[]): Promise<{ id: number; systemId: number; typeId: number; index: number }[]> {
+  const { rows } = await getPool().query<{ id: number; systemId: number; typeId: number; index: number }>(
+    `SELECT id, solar_system_id AS "systemId", type_id AS "typeId", celestial_index AS "index"
+     FROM sde_planets WHERE solar_system_id = ANY($1::int[])
+     ORDER BY solar_system_id, celestial_index`, [systemIds]);
+  return rows;
+}

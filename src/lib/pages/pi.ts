@@ -1,6 +1,11 @@
-import { getPiCharacterSkillRows, getPiExtractorRows, getPiProductRows, getPiSchematicRows, type PiProductRow, type PiSchematicRow } from "../db/pi.js";
+import {
+  getPiCharacterSkillRows, getPiExtractorRows, getPiProductRows, getPiSchematicRows,
+  getPlanetRows, getStargateEdges, getSystemRows, type PiProductRow, type PiSchematicRow,
+} from "../db/pi.js";
 import { PI_GROUP_TIERS } from "../pi/groups.js";
-import type { PiMarketData, PiPlanetType, PiPrice, PiProduct, PiRecipe, PlannerCharacter } from "../pi/types.js";
+import { JITA_SYSTEM_ID, MAX_SEARCH_JUMPS, routesFrom } from "../pi/planner/map.js";
+import type { PiMarketData, PiPlanetType, PiPrice, PiProduct, PiRecipe, PiSystem, PiSystemPlanet, PlannerCharacter } from "../pi/types.js";
+import { secClass } from "../view/format.js";
 
 const num = (v: string | null): number | null => (v === null ? null : Number(v));
 /** A price of zero or less is no price. */
@@ -87,4 +92,31 @@ export async function loadPlannerCharacters(): Promise<PlannerCharacter[]> {
     accounting: row.accounting,
     brokerRelations: row.brokerRelations,
   }));
+}
+
+/** Low-sec systems within MAX_SEARCH_JUMPS of Jita with their planets, nearest first, then by name.
+ *  Empty when the map tables are empty. */
+export async function loadPlannerSystems(): Promise<PiSystem[]> {
+  const edges = await getStargateEdges();
+  if (edges.length === 0) return [];
+  // Every system on a gate: the route figures need the security of those passed through too.
+  const rows = await getSystemRows([...new Set(edges.flat())]);
+  const highsec = new Set(rows.filter((r) => secClass(r.security) === "sec-high").map((r) => r.id));
+  const routes = routesFrom(JITA_SYSTEM_ID, edges, (id) => highsec.has(id), MAX_SEARCH_JUMPS);
+
+  const systems = new Map<number, PiSystem>();
+  for (const { id, name, security } of rows) {
+    const route = routes.get(id);
+    if (route && secClass(security) === "sec-low") systems.set(id, { id, name, security, ...route, planets: [] });
+  }
+
+  const [planetRows, extractorRows] = await Promise.all([getPlanetRows([...systems.keys()]), getPiExtractorRows()]);
+  // The planet types that yield a raw resource, as loadPiMarket lists them.
+  const piTypes = new Set(extractorRows.map((r) => r.planetTypeId));
+  for (const { id, systemId, typeId, index } of planetRows) {
+    const planet: PiSystemPlanet = { id, typeId, index };
+    if (piTypes.has(typeId)) systems.get(systemId)!.planets.push(planet);
+  }
+
+  return [...systems.values()].sort((a, b) => a.jumps - b.jumps || a.name.localeCompare(b.name));
 }
