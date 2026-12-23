@@ -45,7 +45,7 @@ You need, before you start:
   cloud; a private LAN address is fine). `setup.sh` prints the address it detected.
 - A Cloudflare API token with *Zone → DNS → Edit* on that zone.
 - An EVE developer application (<https://developers.eveonline.com>) with the callback
-  `https://<your domain>/auth/callback` and the twelve scopes listed in `src/lib/auth/sso.ts`.
+  `https://<your domain>/auth/callback` and the thirteen scopes listed in `src/lib/auth/sso.ts`.
 - A Google sign-in client and the Google account address you sign in with (see
   [Google sign-in set-up](#google-sign-in-set-up) below).
 
@@ -118,15 +118,16 @@ script -qc "ansible-playbook site.yml --tags eve" /dev/null
 
 ## ESI application scopes
 
-The app requests twelve read-only scopes (`SCOPES` in `src/lib/auth/sso.ts`). Your application at
-<https://developers.eveonline.com> must have all twelve enabled.
+The app requests thirteen scopes and only ever reads (`SCOPES` in `src/lib/auth/sso.ts`). Your application at
+<https://developers.eveonline.com> must have all thirteen enabled.
 
 A refresh token only ever carries the scopes it was granted when the character was authorised. If a
 scope is added to the app later, **each character must be authorised once more** to pick it up:
 sign in, then Settings › Re-authorise. Until then the features behind the new scope degrade rather
 than fail, and everything else keeps syncing. For example, without
 `esi-universe.read_structures.v1` a player structure shows as `Unknown structure (id)`, and without
-`esi-location.read_online.v1` the online status is blank.
+`esi-location.read_online.v1` the online status is blank. The PI page names the characters that
+still lack `esi-planets.manage_planets.v1`.
 
 ## ESI compatibility date
 

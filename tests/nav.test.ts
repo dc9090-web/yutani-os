@@ -2,8 +2,9 @@ import { describe, it, expect } from "vitest";
 import { NAV_ITEMS, isNavActive } from "../src/config/nav.js";
 
 describe("nav", () => {
-  it("has the six destinations in order, without Fitting and Combat", () => {
-    expect(NAV_ITEMS.map((i) => i.key)).toEqual(["overview", "skills", "clones", "ships", "assets", "wallet"]);
+  it("has the seven destinations in order, without Fitting and Combat", () => {
+    expect(NAV_ITEMS.map((i) => i.key)).toEqual(["overview", "skills", "clones", "ships", "assets", "wallet", "pi"]);
+    expect(NAV_ITEMS.at(-1)).toEqual({ key: "pi", label: "PI", href: "/pi" });
   });
   it("overview is active only on /", () => {
     const overview = NAV_ITEMS[0];

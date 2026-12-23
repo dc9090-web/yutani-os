@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { jwtVerify, createRemoteJWKSet, type JWTVerifyGetKey } from "jose";
 
+/** Reads a character's planetary colonies. EVE offers no read-only planets scope; this app only reads. */
+export const PLANETS_SCOPE = "esi-planets.manage_planets.v1";
+
 export const SCOPES = [
   "esi-skills.read_skills.v1", "esi-skills.read_skillqueue.v1", "esi-assets.read_assets.v1",
   "esi-fittings.read_fittings.v1", "esi-clones.read_clones.v1", "esi-clones.read_implants.v1",
@@ -9,6 +12,7 @@ export const SCOPES = [
   // Phase 3: /characters/{id}/online and /universe/structures/{id}. SSO grants are immutable per
   // refresh token, so these are added before onboarding rather than after.
   "esi-location.read_online.v1", "esi-universe.read_structures.v1",
+  PLANETS_SCOPE,
 ];
 
 /**

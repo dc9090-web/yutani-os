@@ -560,6 +560,49 @@ a:not([class]):hover { color: var(--yo-text); }
   .is-trade .wt-loc { order: 7; flex: 1 1 100%; font-size: 12px; }
 }
 
+/* ---------- PI ---------- */
+.pi-notice { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 14px 24px; }
+.pi-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.pi-controls .yo-card-meta { margin: 0 0 0 auto; }
+/* The radio itself is invisible and fills its segment, which shows the focus ring for it. */
+.pi-mode { position: relative; }
+.pi-mode input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.pi-mode:has(:focus-visible) { outline: 2px solid var(--yo-accent); outline-offset: -2px; }
+.pi-planets { display: flex; flex-wrap: wrap; gap: 6px; }
+.pi-planet { padding: 0 12px; }
+.pi-planet[aria-pressed="true"] { background: var(--yo-surface-control); }
+.pi-planet[aria-pressed="false"] { border-style: dashed; color: var(--yo-text-label); text-decoration: line-through; }
+.pi-map { padding: 16px; overflow-x: auto; }
+.pi-grid { display: grid; grid-template-columns: repeat(5, minmax(228px, 1fr)); gap: 12px; }
+.pi-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pi-col .yo-label { margin: 0; padding: 0 8px 8px; }
+.pi-cell { position: relative; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 3px 7px; border: 1px solid transparent; border-radius: var(--yo-radius-small); background: transparent; color: var(--yo-text); font: 400 13px/1.25 var(--yo-font-ui); text-align: left; cursor: pointer; }
+.pi-cell:hover { background: var(--yo-surface-open); }
+.pi-cell:focus-visible { outline-offset: -2px; }
+/* Selected: amber. What goes into it: dashed, tagged In. What it goes into: solid, tagged Out. */
+.pi-cell[data-relation="input"] { border: 1px dashed var(--yo-text-label); background: var(--yo-surface-sunken); }
+.pi-cell[data-relation="output"] { border-color: var(--yo-text-label); background: var(--yo-surface-open); }
+.pi-cell[data-selected] { border-color: var(--yo-accent); background: var(--yo-surface-control); }
+.pi-cell[data-dim] { opacity: 0.4; }
+/* On the cell's top border, so marking a row never rewraps its name. */
+.pi-cell .yo-tag { position: absolute; top: -8px; right: 8px; background: var(--yo-surface); }
+.pi-icon { width: 24px; height: 24px; }
+.pi-name { flex: 1; min-width: 0; }
+.pi-price { flex: none; font-family: var(--yo-font-mono); font-size: 12.5px; color: var(--yo-text-muted); white-space: nowrap; }
+.pi-figures { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0; }
+.pi-figure { display: flex; flex-direction: column; gap: 5px; }
+.pi-figure dd { margin: 0; font-size: 14px; }
+.pi-facts { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.6; color: var(--yo-text-2); }
+.pi-facts p { margin: 0; }
+.pi-facts .yo-mono, .pi-foot .yo-mono { font-size: 12.5px; }
+.pi-link { padding: 0; border: 0; background: transparent; color: var(--yo-text); font: inherit; text-decoration: underline; text-decoration-color: var(--yo-border-control); text-underline-offset: 3px; cursor: pointer; }
+.pi-link:hover { text-decoration-color: currentColor; }
+.pi-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-size: 13px; color: var(--yo-text-muted); }
+@media (max-width: 760px) {
+  .pi-notice { padding: 14px 16px; }
+  .pi-controls .yo-card-meta { margin-left: 0; }
+}
+
 /* ---------- Ships (Ships.dc.html, Panels layout) ---------- */
 .yo-banner { margin: 0; padding: 12px 16px; border: 1px solid var(--yo-bad); border-radius: var(--yo-radius-card); background: var(--yo-surface); color: var(--yo-bad); font-size: 13px; }
 .sp-list { display: flex; flex-direction: column; gap: 12px; }

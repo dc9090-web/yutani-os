@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { SignJWT, generateKeyPair, exportJWK, createLocalJWKSet } from "jose";
-import { SCOPES, hasScope, generatePkce, buildAuthorizeUrl, exchangeCode, refreshAccessToken, verifyEveJwt, getSsoMetadata, resetSsoMetadataCache, SsoError, type SsoMetadata } from "../../src/lib/auth/sso.js";
+import { PLANETS_SCOPE, SCOPES, hasScope, generatePkce, buildAuthorizeUrl, exchangeCode, refreshAccessToken, verifyEveJwt, getSsoMetadata, resetSsoMetadataCache, SsoError, type SsoMetadata } from "../../src/lib/auth/sso.js";
 import { createHash } from "node:crypto";
 
 const metadata: SsoMetadata = {
@@ -21,8 +21,10 @@ async function signedJwt(claims: Record<string, unknown>, opts: { aud?: string[]
 }
 
 describe("sso", () => {
-  it("exports the twelve scopes the project needs", () => {
-    expect(SCOPES.length).toBe(12);
+  it("exports the thirteen scopes the project needs", () => {
+    expect(SCOPES.length).toBe(13);
+    expect(PLANETS_SCOPE).toBe("esi-planets.manage_planets.v1");
+    expect(SCOPES).toContain(PLANETS_SCOPE);
     expect(SCOPES).toContain("esi-fittings.read_fittings.v1");
     expect(SCOPES).toContain("esi-universe.read_structures.v1");
     expect(SCOPES).toContain("esi-location.read_online.v1");

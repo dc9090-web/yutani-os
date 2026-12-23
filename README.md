@@ -40,7 +40,7 @@ One Next.js app, one sync worker, one Postgres. Pages never call ESI: the worker
 
 ## ✨ What it does
 
-You sign in with Google, add your characters with EVE SSO, and the worker syncs them in the background. The site then gives you seven screens:
+You sign in with Google, add your characters with EVE SSO, and the worker syncs them in the background. The site then gives you eight screens:
 
 | | | |
 | --- | --- | --- |
@@ -50,9 +50,10 @@ You sign in with Google, add your characters with EVE SSO, and the worker syncs 
 | 🚀 | **Ships** | Every fitted ship you own and every saved fit, with DPS, EHP, speed, capacitor, CPU and powergrid, missing skills and Jita value. |
 | 📦 | **Assets** | Every location as a tree: ships with their fitted modules, containers, blueprints and stacks. |
 | 💰 | **Wallet** | Balance, journal and transactions. |
+| 🪐 | **PI** | Every planetary product from raw to advanced with its Jita price, what it is made from and used in, and which planet types can supply it. |
 | ⚙️ | **Settings** | Accounts, characters, tags, signed-in phones, the static-data build, and what each sync job last did. |
 
-The **[Android app](#-the-android-app)** shows the same screens, minus Settings, from a copy kept on the phone.
+The **[Android app](#-the-android-app)** shows the same screens, minus PI and Settings, from a copy kept on the phone.
 
 Only Google accounts on your allow-list can sign in. EVE SSO is used afterwards, from Settings, to add each character.
 
@@ -227,7 +228,7 @@ Building, signing, the one-off Android client in Google Cloud and installing are
 
 - **Node 24** and npm.
 - **PostgreSQL 17**, or Docker for the bundled dev database.
-- An **EVE developer application** from [developers.eveonline.com](https://developers.eveonline.com) with the callback `http://localhost:3000/auth/callback` and the twelve scopes listed in `src/lib/auth/sso.ts`.
+- An **EVE developer application** from [developers.eveonline.com](https://developers.eveonline.com) with the callback `http://localhost:3000/auth/callback` and the thirteen scopes listed in `src/lib/auth/sso.ts`.
 - A **Google OAuth client** of type *Web application* with the redirect URI `http://localhost:3000/auth/google/callback`, and the Google account address you sign in with. The Google Cloud steps are in [deploy/README.md](deploy/README.md#google-sign-in-set-up).
 
 ### Run it locally

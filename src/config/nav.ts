@@ -1,4 +1,4 @@
-export type NavKey = "overview" | "skills" | "clones" | "ships" | "fitting" | "assets" | "wallet" | "combat";
+export type NavKey = "overview" | "skills" | "clones" | "ships" | "fitting" | "assets" | "wallet" | "pi" | "combat";
 export interface NavItem { key: NavKey; label: string; href: string }
 
 // The redesign (docs/design-handoff) took Fitting and Combat out of the navigation. Their routes
@@ -11,6 +11,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "ships", label: "Ships", href: "/ships" },
   { key: "assets", label: "Assets", href: "/assets" },
   { key: "wallet", label: "Wallet", href: "/wallet" },
+  { key: "pi", label: "PI", href: "/pi" },
 ];
 
 export function isNavActive(item: NavItem, pathname: string): boolean {
