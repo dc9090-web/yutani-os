@@ -170,8 +170,10 @@ The worker's `market-prices` job runs hourly and fills the `market_prices` table
 - `GET /markets/prices` (ESI, public, one request, ~1.1 MB) → `adjusted_price` / `average_price` for
   every market type in the game. These are CCP's reference values, not tradeable prices.
 - `https://market.fuzzwork.co.uk/aggregates/?region=10000002` (Jita's region) in batches of 500 type
-  ids, for the *types of interest* only — everything the characters own, everything in a saved fit and
-  everything traded in the last 30 days → `jita_sell_min` / `jita_buy_max`.
+  ids, for the *types of interest* only — everything the characters own, everything in a saved fit,
+  everything traded in the last 30 days and every PI product → `jita_sell_min` / `jita_buy_max`, plus
+  the 5% price, volume and order count of each side, and `jita_updated_at` for when Fuzzwork last
+  answered.
 
 Fuzzwork is one person's server with no SLA. If it fails, the run still finishes `ok` and `/settings`
 shows the message in amber behind a `warn:` prefix; the ESI reference prices stay in place and the

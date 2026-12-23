@@ -118,6 +118,11 @@ describe("loadPiMarket", () => {
     ]);
   });
 
+  it("is empty on an install whose game data predates the recipes", async () => {
+    await pool.query("TRUNCATE sde_planet_schematics, sde_planet_schematic_types");
+    expect(await loadPiMarket()).toEqual({ products: [], planetTypes: [], pricesAsOf: null });
+  });
+
   it("is empty before the game data is imported", async () => {
     await resetSde(pool);
     expect(await loadPiMarket()).toEqual({ products: [], planetTypes: [], pricesAsOf: null });

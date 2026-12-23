@@ -65,7 +65,7 @@ describe("producible", () => {
 describe("price arithmetic", () => {
   const p = (sell: number | null, buy: number | null) => ({
     sell, buy, sellPercentile: null, buyPercentile: null, sellVolume: null, buyVolume: null,
-    sellOrders: null, buyOrders: null, jitaAt: null,
+    sellOrders: null, buyOrders: null, jitaAt: "2026-12-23T10:00:00.000Z",
   });
 
   it("picks the price for a mode, split needing both sides", () => {

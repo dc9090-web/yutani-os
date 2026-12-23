@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { piCellPrice } from "../../lib/pi/format.js";
 import { PI_TIER_LABELS } from "../../lib/pi/groups.js";
 import { inputsOf, priceFor, producible, usedIn } from "../../lib/pi/relations.js";
@@ -60,6 +60,14 @@ export function PiMarket({ data }: { data: PiMarketData }) {
   const [chosen, setChosen] = useState<number[] | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
+  const selectedCell = useRef<HTMLButtonElement>(null);
+
+  /** Focus inside the panel would be lost with it, so it goes back to the product's cell. */
+  const close = () => {
+    if (document.activeElement?.closest(".pi-panel")) selectedCell.current?.focus();
+    setSelectedId(null);
+  };
+
   useEffect(() => {
     setMode(storedMode() ?? "sell");
     setChosen(storedPlanets());
@@ -68,7 +76,7 @@ export function PiMarket({ data }: { data: PiMarketData }) {
 
   useEffect(() => {
     if (selectedId === null) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedId(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedId]);
@@ -133,7 +141,7 @@ export function PiMarket({ data }: { data: PiMarketData }) {
                 const isSelected = p.typeId === selectedId;
                 return (
                   <button
-                    key={p.typeId} type="button" className="pi-cell" aria-pressed={isSelected}
+                    key={p.typeId} ref={isSelected ? selectedCell : undefined} type="button" className="pi-cell" aria-pressed={isSelected}
                     data-selected={isSelected || undefined} data-relation={relation} data-dim={!makeable.has(p.typeId) || undefined}
                     onClick={() => setSelectedId(isSelected ? null : p.typeId)}
                   >
@@ -153,7 +161,7 @@ export function PiMarket({ data }: { data: PiMarketData }) {
       {selected === undefined ? null : (
         <PiPanel
           product={selected} products={products} planetTypes={planetTypes}
-          onSelect={setSelectedId} onClose={() => setSelectedId(null)}
+          onSelect={setSelectedId} onClose={close}
         />
       )}
     </>

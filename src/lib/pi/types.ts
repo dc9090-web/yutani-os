@@ -16,8 +16,8 @@ export interface PiPrice {
   buyVolume: number | null;
   sellOrders: number | null;
   buyOrders: number | null;
-  /** ISO time Fuzzwork last answered for this type. */
-  jitaAt: string | null;
+  /** ISO time Fuzzwork last answered for this type. A type it never answered has no `PiPrice` at all. */
+  jitaAt: string;
 }
 
 export interface PiProduct {

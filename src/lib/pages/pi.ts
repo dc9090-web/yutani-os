@@ -35,13 +35,15 @@ function recipesByOutput(rows: PiSchematicRow[]): Map<number, PiRecipe> {
   ]));
 }
 
-/** Everything the PI page shows. Empty until the game data is imported. */
+/** Everything the PI page shows. Empty until the game data, recipes included, is imported. */
 export async function loadPiMarket(): Promise<PiMarketData> {
   const [productRows, schematicRows, extractorRows] = await Promise.all([
     getPiProductRows(),
     getPiSchematicRows(),
     getPiExtractorRows(),
   ]);
+  // An install from before PI has the product types already, but no recipes until its next import.
+  if (schematicRows.length === 0) return { products: [], planetTypes: [], pricesAsOf: null };
   const recipes = recipesByOutput(schematicRows);
 
   const planets = new Map<number, PiPlanetType>();

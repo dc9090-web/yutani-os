@@ -121,6 +121,30 @@ describe("PiMarket", () => {
     expect(cell("Coolant")).not.toHaveAttribute("data-selected");
   });
 
+  it("returns focus to the selected product when closing the panel from inside it", () => {
+    render(<PiMarket data={data} />);
+    fireEvent.click(cell("Coolant"));
+    fireEvent.click(within(panel()!).getByRole("button", { name: "Water" }));
+    const close = screen.getByRole("button", { name: "Close panel" });
+    close.focus();
+    fireEvent.click(close);
+    expect(cell("Water")).toHaveFocus();
+
+    fireEvent.click(cell("Coolant"));
+    fireEvent.click(within(panel()!).getByRole("button", { name: "Electrolytes" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(cell("Electrolytes")).toHaveFocus();
+  });
+
+  it("leaves focus alone when Escape closes the panel from elsewhere", () => {
+    render(<PiMarket data={data} />);
+    fireEvent.click(cell("Coolant"));
+    planet("Gas").focus();
+    fireEvent.keyDown(planet("Gas"), { key: "Escape" });
+    expect(panel()).toBeNull();
+    expect(planet("Gas")).toHaveFocus();
+  });
+
   it.each([{ width: 390, scrolls: 1 }, { width: 1440, scrolls: 0 }])(
     "scrolls the panel into view only where it is not docked ($width px)", ({ width, scrolls }) => {
       const scroll = vi.fn();
