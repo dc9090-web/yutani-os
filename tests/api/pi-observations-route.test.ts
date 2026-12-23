@@ -53,8 +53,15 @@ describe("PUT /api/pi/observations", () => {
     expect(writeObservation).not.toHaveBeenCalled();
   });
 
-  it("404s an unknown planet, storing nothing", async () => {
-    const res = await PUT(put({ kind: "planet", planetId: 2, value: null }));
+  it("clears without asking whether the planet still exists", async () => {
+    const write = { kind: "planet", planetId: 2, value: null };
+    const res = await PUT(put(write));
+    expect(res.status).toBe(200);
+    expect(writeObservation).toHaveBeenCalledWith(write);
+  });
+
+  it("404s a value for an unknown planet, storing nothing", async () => {
+    const res = await PUT(put({ kind: "planet", planetId: 2, value: { customsTax: 0.05, npcOffice: false } }));
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: expect.any(String) });
     expect(writeObservation).not.toHaveBeenCalled();

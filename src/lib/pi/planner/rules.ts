@@ -40,6 +40,10 @@ export const BUILDING: Readonly<
 
 export const MAX_HEADS_PER_ECU = 10;
 
+/** Shortest and longest extraction program, in hours. */
+export const MIN_PROGRAM_HOURS = 1;
+export const MAX_PROGRAM_HOURS = 336;
+
 /** Flat allowance for links, whose cost depends on a layout the planner does not make. Heads are not buildings. */
 export const LINK_RESERVE = { power: 500, powerPerBuilding: 15, cpu: 400, cpuPerBuilding: 20 };
 

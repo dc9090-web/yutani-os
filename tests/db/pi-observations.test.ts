@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import type { Pool } from "pg";
 import { resetDb, resetSde } from "./helpers.js";
+import { NextRequest } from "next/server";
+import { PUT } from "../../src/app/api/pi/observations/route.js";
 import { closePool } from "../../src/lib/db/client.js";
 import { getObservations, observationTargetExists, writeObservation } from "../../src/lib/db/pi-observations.js";
 import { loadPiObservations } from "../../src/lib/pages/pi.js";
@@ -60,6 +62,28 @@ describe("stored observations", () => {
     expect(stored.planets.map((p) => p.planetId)).toEqual([2]);
     expect(stored.resources.map((r) => r.typeId)).toEqual([2267]);
     await writeObservation(tax(null));
+  });
+});
+
+describe("rewriting and clearing", () => {
+  it("moves updated_at on a second write", async () => {
+    for (const [write, table] of [[tax(0.05), "pi_planet_observations"], [reading(100), "pi_resource_observations"]] as const) {
+      await writeObservation(write);
+      await pool.query(`UPDATE ${table} SET updated_at = '2000-01-01'`);
+      await writeObservation(write);
+      const { rows } = await pool.query(`SELECT updated_at > '2001-01-01' AS moved FROM ${table}`);
+      expect(rows).toEqual([{ moved: true }]);
+    }
+  });
+
+  it("clears a row through the endpoint after its planet has left the game data", async () => {
+    await writeObservation(tax(0.05, 99));
+    await writeObservation(reading(100, 99));
+    for (const body of [tax(null, 99), reading(null, 99)]) {
+      const res = await PUT(new NextRequest("https://eve.example.com/api/pi/observations", { method: "PUT", body: JSON.stringify(body) }));
+      expect(res.status).toBe(200);
+    }
+    expect(await getObservations()).toEqual({ planets: [], resources: [] });
   });
 });
 

@@ -32,7 +32,7 @@ describe("parseObservationWrite", () => {
 
   it("accepts the ends of every range", () => {
     for (const customsTax of [0, 1]) expect(parseObservationWrite(planet({ customsTax, npcOffice: false }))).not.toBeNull();
-    for (const patch of [{ heads: 1 }, { heads: 10 }, { programHours: 1 }, { programHours: 336 }]) {
+    for (const patch of [{ heads: 1 }, { heads: 10 }, { programHours: 1 }, { programHours: 336 }, { unitsPerHour: 1e9 }]) {
       expect(parseObservationWrite(resource({ ...READING, ...patch }))).not.toBeNull();
     }
   });
@@ -54,6 +54,7 @@ describe("parseObservationWrite", () => {
     ["eleven heads", resource({ ...READING, heads: 11 })],
     ["half a head", resource({ ...READING, heads: 2.5 })],
     ["no units", resource({ ...READING, unitsPerHour: 0 })],
+    ["units past the bound", resource({ ...READING, unitsPerHour: 1e9 + 1 })],
     ["infinite units", resource({ ...READING, unitsPerHour: Infinity })],
     ["a program under an hour", resource({ ...READING, programHours: 0.5 })],
     ["a program over 14 days", resource({ ...READING, programHours: 400 })],

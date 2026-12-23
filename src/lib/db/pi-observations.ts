@@ -44,7 +44,8 @@ export async function writeObservation(w: ObservationWrite): Promise<void> {
     [w.planetId, w.typeId, w.value.unitsPerHour, w.value.heads, w.value.programHours]);
 }
 
-/** True when the planet exists, and for a resource write the planet's type yields that raw resource. */
+/** True when the planet exists, and for a resource write the planet's type yields that raw resource.
+ *  Asked only of a write with a value: clearing needs no target. */
 export async function observationTargetExists(w: ObservationWrite): Promise<boolean> {
   if (w.kind === "planet") {
     const { rowCount } = await getPool().query("SELECT 1 FROM sde_planets WHERE id = $1", [w.planetId]);

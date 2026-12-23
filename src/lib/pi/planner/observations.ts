@@ -1,7 +1,7 @@
 // The owner's in-game readings: what a write may hold, and what the planner takes from them. Pure and client-safe.
 import type { PiObservations, ResourceObservation } from "../types.js";
 import { programFactor } from "./fees.js";
-import { LOWSEC_NPC_TAX, MAX_HEADS_PER_ECU } from "./rules.js";
+import { LOWSEC_NPC_TAX, MAX_HEADS_PER_ECU, MAX_PROGRAM_HOURS, MIN_PROGRAM_HOURS } from "./rules.js";
 
 /** Per head per hour at a 3-day program: unitsPerHour / heads / programFactor(programHours / 24). */
 export function rateAtReference(o: Pick<ResourceObservation, "unitsPerHour" | "heads" | "programHours">): number {
@@ -14,6 +14,8 @@ export type ObservationWrite =
 
 /** The largest id the tables' `int` columns hold. */
 const MAX_ID = 2_147_483_647;
+/** Far above any real extractor, low enough that the planner's sums stay finite. */
+const MAX_UNITS_PER_HOUR = 1e9;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0 && (v as number) <= MAX_ID;
@@ -29,9 +31,9 @@ function planetValue(v: Record<string, unknown>): { customsTax: number; npcOffic
 
 function resourceValue(v: Record<string, unknown>): { unitsPerHour: number; heads: number; programHours: number } | null {
   const { unitsPerHour, heads, programHours } = v;
-  if (!isWithin(unitsPerHour, 0, Number.MAX_VALUE) || unitsPerHour === 0) return null;
+  if (!isWithin(unitsPerHour, 0, MAX_UNITS_PER_HOUR) || unitsPerHour === 0) return null;
   if (!isWithin(heads, 1, MAX_HEADS_PER_ECU) || !Number.isInteger(heads)) return null;
-  return isWithin(programHours, 1, 336) ? { unitsPerHour, heads, programHours } : null;
+  return isWithin(programHours, MIN_PROGRAM_HOURS, MAX_PROGRAM_HOURS) ? { unitsPerHour, heads, programHours } : null;
 }
 
 /** Null for anything malformed or out of the table's ranges. `value: null` clears. An NPC office
