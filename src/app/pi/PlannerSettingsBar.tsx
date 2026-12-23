@@ -3,7 +3,7 @@ import { Fragment, useId, useState } from "react";
 import { piPercent } from "../../lib/pi/format.js";
 import { PI_TIER_LABELS } from "../../lib/pi/groups.js";
 import { brokerFee, highsecRate, salesTax } from "../../lib/pi/planner/fees.js";
-import { BUILDING, LINK_RESERVE, RATE_REFERENCE_DAYS, TAX_BASE } from "../../lib/pi/planner/rules.js";
+import { LINK_RESERVE, RATE_REFERENCE_DAYS, TAX_BASE } from "../../lib/pi/planner/rules.js";
 import { parseSettings, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { ownerOf, sellerOf } from "../../lib/pi/planner/view.js";
 import type { PlannerCharacter } from "../../lib/pi/types.js";
@@ -107,9 +107,8 @@ function Notes() {
           approximate decay curve.
         </li>
         <li>
-          An extraction planet is given one launchpad ({grouped(BUILDING.launchpad.capacity!)} m³). The model does not check that one
-          reset&apos;s output fits in it; the setup&apos;s panel warns when it does not. A factory&apos;s storage facilities are filled
-          from the launchpad by hand.
+          Extraction output is limited to what the planet&apos;s launchpad and storage hold for one reset. A factory&apos;s storage
+          facilities are filled from the launchpad by hand.
         </li>
       </ul>
     </div>

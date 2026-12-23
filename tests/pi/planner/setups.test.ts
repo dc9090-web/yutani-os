@@ -10,7 +10,7 @@ import {
 } from "../../../src/lib/pi/planner/setups.js";
 import type { PiProduct } from "../../../src/lib/pi/types.js";
 import {
-  marketData, PA, PB, PC, PLANET_AB, PLANET_C, PRODUCTS, SP2, withPrices, XAB, XAC,
+  marketData, PA, PB, PC, PLANET_AB, PLANET_C, PRODUCTS, RA, RB, SP2, withPrices, XAB, XAC,
 } from "./fixtures.js";
 
 const PRICES = {
@@ -114,6 +114,27 @@ describe("evaluateSetup, extraction", () => {
 
   it("is null on a planet type without the raw", () => {
     expect(evaluate(extractSpec(PA, PLANET_C))).toBeNull();
+  });
+
+  it("uses the observed rate of each raw that has one, and the assumed rate for the rest", () => {
+    const richer = evaluate(extractSpec(PA, PLANET_AB), { rateByRaw: new Map([[RA, 3000]]) })!;
+    expect(richer.fit).toEqual(evaluate(extractSpec(PA, PLANET_AB), { rate: 3000 })!.fit);
+    const other = evaluate(extractSpec(PB, PLANET_AB), { rateByRaw: new Map([[RA, 3000]]) })!;
+    expect(other).toEqual(evaluate(extractSpec(PB, PLANET_AB)));
+  });
+
+  it("rests on the assumed rate unless every raw it extracts was observed", () => {
+    const refined = (rateByRaw: Map<number, number>) =>
+      evaluate(extractSpec(XAB, PLANET_AB), { rateByRaw })!.assumptions;
+    expect(refined(new Map([[RA, 1500], [RB, 2000]]))).toEqual(["lowsecTax"]);
+    expect(refined(new Map([[RA, 1500]]))).toEqual(["rate", "lowsecTax"]);
+    expect(refined(new Map())).toEqual(["rate", "lowsecTax"]);
+  });
+
+  it("keeps one reset's output within what the planet holds", () => {
+    const r = evaluate(extractSpec(PA, PLANET_AB), { rate: 6000, resetDays: 14 })!;
+    const { launchpads, storage } = r.fit.buildings;
+    expect(r.haulOutM3).toBeLessThanOrEqual(launchpads * 10_000 + storage * 12_000 + 1e-6);
   });
 
   it("names only the assumptions that apply to its kind", () => {

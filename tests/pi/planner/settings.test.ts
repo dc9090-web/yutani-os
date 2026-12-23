@@ -42,6 +42,7 @@ describe("parseSettings", () => {
       maxJumps: 12,
       shareCap: 0.001,
       characterIds: [7],
+      systemIds: [30_002_813, 30_002_809],
     };
     expect(parseSettings(stored)).toEqual(stored);
   });
@@ -49,6 +50,16 @@ describe("parseSettings", () => {
   it("allows fractional days but not fractional jumps", () => {
     expect(parseSettings({ resetDays: 2.5 }).resetDays).toBe(2.5);
     expect(parseSettings({ maxJumps: 2.5 }).maxJumps).toBe(DEFAULT_SETTINGS.maxJumps);
+  });
+
+  it("reads the chosen systems in order, without what is not an id, at most 10", () => {
+    const systems = (systemIds: unknown) => parseSettings({ systemIds }).systemIds;
+    expect(parseSettings({}).systemIds).toEqual([]);
+    expect(systems([9, "x", 4, -1, 2.5, null, 7])).toEqual([9, 4, 7]);
+    expect(systems([9, 4, 9])).toEqual([9, 4]);
+    expect(systems([12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+    expect(systems("9")).toEqual([]);
+    expect(systems({ 0: 9 })).toEqual([]);
   });
 
   it("rejects numbers that are not finite", () => {

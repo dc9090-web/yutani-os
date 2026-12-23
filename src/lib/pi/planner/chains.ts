@@ -68,7 +68,8 @@ function sourceFinder(
   const extracted = (product: PiProduct): Source | null => {
     let best: Source | null = null;
     for (const { typeId, raws } of planets) {
-      const fit = fitExtraction(index, product.typeId, raws, extractEco.rate, extractEco.ccLevel);
+      const { rate, resetDays, ccLevel } = extractEco;
+      const fit = fitExtraction(index, product.typeId, raws, rate, resetDays * 24, ccLevel);
       if (!fit) continue;
       const outputPerDay = fit.outputPerHour * 24;
       if (best && outputPerDay <= best.outputPerDay) continue;

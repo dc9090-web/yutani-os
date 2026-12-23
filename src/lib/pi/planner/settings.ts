@@ -20,7 +20,11 @@ export interface PlannerSettings {
   shareCap: number;
   /** null = the default selection. */
   characterIds: number[] | null;
+  /** Chosen systems in order; empty = the top-scored one. At most 10. */
+  systemIds: number[];
 }
+
+const MAX_SYSTEMS = 10;
 
 export const DEFAULT_SETTINGS: PlannerSettings = {
   resetDays: 3,
@@ -33,6 +37,7 @@ export const DEFAULT_SETTINGS: PlannerSettings = {
   maxJumps: 6,
   shareCap: 0.05,
   characterIds: null,
+  systemIds: [],
 };
 
 function numberIn(value: unknown, min: number, max: number, fallback: number): number {
@@ -62,5 +67,8 @@ export function parseSettings(raw: unknown): PlannerSettings {
       Array.isArray(r.characterIds) && r.characterIds.every(isId)
         ? [...r.characterIds]
         : d.characterIds,
+    systemIds: Array.isArray(r.systemIds)
+      ? [...new Set(r.systemIds.filter(isId))].slice(0, MAX_SYSTEMS)
+      : [],
   };
 }

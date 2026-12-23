@@ -54,7 +54,7 @@ describe("budget", () => {
 
 describe("fitExtraction", () => {
   it("spreads heads over two units for a processed product at a low rate", () => {
-    const e = fitExtraction(index, PA, new Set([RA]), 1500, 5)!;
+    const e = fitExtraction(index, PA, new Set([RA]), 1500, 72, 5)!;
     expect(e.buildings).toEqual({
       ecus: 2, heads: 16, basic: 4, advanced: 0, hightech: 0, launchpads: 1, storage: 0,
     });
@@ -69,15 +69,15 @@ describe("fitExtraction", () => {
   });
 
   it("uses one full unit at a high rate", () => {
-    const e = fitExtraction(index, PA, new Set([RA]), 6000, 5)!;
+    const e = fitExtraction(index, PA, new Set([RA]), 6000, 72, 5)!;
     expect(e.buildings).toMatchObject({ ecus: 1, heads: 10, basic: 10 });
     expect(e.outputPerHour).toBe(400);
   });
 
   it("refines on one planet only when it yields both raws", () => {
-    expect(fitExtraction(index, XAB, new Set([RA]), 1500, 5)).toBeNull();
+    expect(fitExtraction(index, XAB, new Set([RA]), 1500, 72, 5)).toBeNull();
     // 7 heads a raw give 70 processed an hour, 8.75 refined; 8 a raw would need 19,935 MW.
-    const r = fitExtraction(index, XAB, new Set([RA, RB]), 1500, 5)!;
+    const r = fitExtraction(index, XAB, new Set([RA, RB]), 1500, 72, 5)!;
     expect(r.buildings).toEqual({
       ecus: 2, heads: 14, basic: 4, advanced: 2, hightech: 0, launchpads: 1, storage: 0,
     });
@@ -88,12 +88,60 @@ describe("fitExtraction", () => {
 
   it("returns null for what cannot be extracted", () => {
     const all = new Set([RA, RB, RC]);
-    expect(fitExtraction(index, PA, new Set([RB]), 1500, 5)).toBeNull();
-    expect(fitExtraction(index, SP2, all, 1500, 5)).toBeNull();
-    expect(fitExtraction(index, RA, all, 1500, 5)).toBeNull();
-    expect(fitExtraction(index, 999, all, 1500, 5)).toBeNull();
-    expect(fitExtraction(index, PA, all, 0, 5)).toBeNull();
-    expect(fitExtraction(indexWith(PA, { recipe: null }), XAB, all, 1500, 5)).toBeNull();
+    expect(fitExtraction(index, PA, new Set([RB]), 1500, 72, 5)).toBeNull();
+    expect(fitExtraction(index, SP2, all, 1500, 72, 5)).toBeNull();
+    expect(fitExtraction(index, RA, all, 1500, 72, 5)).toBeNull();
+    expect(fitExtraction(index, 999, all, 1500, 72, 5)).toBeNull();
+    expect(fitExtraction(index, PA, all, 0, 72, 5)).toBeNull();
+    expect(fitExtraction(indexWith(PA, { recipe: null }), XAB, all, 1500, 72, 5)).toBeNull();
+  });
+});
+
+describe("fitExtraction with a rate per raw", () => {
+  const both = new Set([RA, RB]);
+  const heads = (fit: Fit, rawId: number) => fit.headsByRaw.find((h) => h.typeId === rawId)!.heads;
+
+  it("puts fewer heads on the richer raw", () => {
+    const uniform = fitExtraction(index, XAB, both, 1500, 72, 5)!;
+    const uneven = fitExtraction(index, XAB, both, (raw) => (raw === RB ? 3000 : 1500), 72, 5)!;
+    expect(heads(uneven, RB)).toBeLessThan(heads(uniform, RB));
+    expect(uneven.outputPerHour).toBeGreaterThanOrEqual(uniform.outputPerHour);
+  });
+
+  it("matches a plain number when every raw has the same rate", () => {
+    expect(fitExtraction(index, XAB, both, () => 1500, 72, 5)).toEqual(
+      fitExtraction(index, XAB, both, 1500, 72, 5),
+    );
+  });
+
+  it("is null when a raw it needs has no usable rate", () => {
+    expect(fitExtraction(index, XAB, both, (raw) => (raw === RB ? 0 : 1500), 72, 5)).toBeNull();
+    expect(fitExtraction(index, XAB, both, () => NaN, 72, 5)).toBeNull();
+  });
+});
+
+describe("fitExtraction and what the planet holds", () => {
+  const outputM3 = (fit: Fit, hours: number) => fit.outputPerHour * hours * 0.19;
+  const capacity = ({ buildings: b }: Fit) => b.launchpads * 10_000 + b.storage * 12_000;
+
+  it("never makes more in one reset than the launchpads and storage hold", () => {
+    for (const [rate, hours] of [[6000, 72], [3000, 336], [20_000, 336]] as const) {
+      const fit = fitExtraction(index, PA, new Set([RA]), rate, hours, 5)!;
+      expect(outputM3(fit, hours)).toBeLessThanOrEqual(capacity(fit) + 1e-6);
+    }
+  });
+
+  it("adds storage when that yields more than running fewer heads", () => {
+    const fit = fitExtraction(index, PA, new Set([RA]), 3000, 336, 5)!;
+    expect(fit.buildings.storage).toBe(1);
+    // One launchpad alone would stop at 10,000 m³.
+    expect(outputM3(fit, 336)).toBeGreaterThan(10_000);
+  });
+
+  it("is null without a volume or a reset", () => {
+    const raws = new Set([RA]);
+    expect(fitExtraction(indexWith(PA, { volume: null }), PA, raws, 1500, 72, 5)).toBeNull();
+    expect(fitExtraction(index, PA, raws, 1500, 0, 5)).toBeNull();
   });
 });
 
@@ -159,7 +207,7 @@ describe("every command center level", () => {
   it("stays within budget and never returns an idle planet", () => {
     for (const level of LEVELS) {
       for (const fit of [
-        fitExtraction(index, PA, new Set([RA]), 1500, level),
+        fitExtraction(index, PA, new Set([RA]), 1500, 72, level),
         fitFactory(index, XAB, 1, 72, level),
         fitFactory(index, SP2, 2, 72, level),
       ]) {
@@ -177,7 +225,7 @@ describe("every command center level", () => {
     const all = new Set([RA, RB, RC]);
     const start = performance.now();
     for (const p of PRODUCTS) {
-      fitExtraction(index, p.typeId, all, 1500, 5);
+      fitExtraction(index, p.typeId, all, 1500, 72, 5);
       fitFactory(index, p.typeId, 1, 72, 5);
       fitFactory(index, p.typeId, 2, 72, 5);
     }
@@ -245,8 +293,33 @@ describe("against a full enumeration", () => {
             }
           }
         }
-        expectSame(fitExtraction(index, PA, new Set([RA]), rate, level), processed);
-        expectSame(fitExtraction(index, XAB, new Set([RA, RB]), rate, level), refined);
+        expectSame(fitExtraction(index, PA, new Set([RA]), rate, 72, level), processed);
+        expectSame(fitExtraction(index, XAB, new Set([RA, RB]), rate, 72, level), refined);
+      }
+    }
+  });
+
+  it("agrees for extraction over long resets, where storage is the limit", () => {
+    for (const level of LEVELS) {
+      for (const hours of [168, 336]) {
+        for (const rate of [1500, 3000, 6000, 20_000]) {
+          let best: Candidate | null = null;
+          for (let l = 1; l <= 6; l++) {
+            for (let s = 0; s <= 20; s++) {
+              const storable = (l * 10_000 + s * 12_000) / (hours * 0.19);
+              for (let h = 1; h <= 25; h++) {
+                for (let b = 1; b <= 20; b++) {
+                  const all = {
+                    ...NONE, ecus: Math.ceil(h / 10), heads: h, basic: b, launchpads: l, storage: s,
+                  };
+                  const output = Math.min(storable, Math.min(h * rate, b * 6000) / 150);
+                  best = better(all, output, level, best);
+                }
+              }
+            }
+          }
+          expectSame(fitExtraction(index, PA, new Set([RA]), rate, hours, level), best);
+        }
       }
     }
   });

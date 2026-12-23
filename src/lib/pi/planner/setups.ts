@@ -38,6 +38,10 @@ export interface Economics {
   customsRate: number;
   /** Per head per hour at the reset's program length (already scaled). Extraction only. */
   rate: number;
+  /** Observed rates per raw resource, per head per hour at the reset's program length. A raw
+   *  resource listed here uses this in place of `rate`. For one planet's setups: chains, which
+   *  belong to no planet, do not read it. */
+  rateByRaw?: ReadonlyMap<number, number>;
   /** Which of the inputs above are assumed rather than observed. */
   assumed: Assumption[];
 }
@@ -154,10 +158,18 @@ function fitFor(
   if (spec.kind === "extract") {
     if (spec.planetTypeId === null) return null;
     const raws = rawsOn(data, spec.planetTypeId);
-    return fitExtraction(index, spec.productId, raws, eco.rate, eco.ccLevel);
+    const rateOf = (rawId: number) => eco.rateByRaw?.get(rawId) ?? eco.rate;
+    return fitExtraction(index, spec.productId, raws, rateOf, eco.resetDays * 24, eco.ccLevel);
   }
   if (spec.depth === null) return null;
   return fitFactory(index, spec.productId, spec.depth, eco.resetDays * 24, eco.ccLevel);
+}
+
+/** The assumptions a setup rests on: not the rate once every raw it extracts has an observed one. */
+function assumptionsOf(kind: SetupKind, fit: Fit, eco: Economics): Assumption[] {
+  const observed =
+    fit.headsByRaw.length > 0 && fit.headsByRaw.every(({ typeId }) => eco.rateByRaw?.has(typeId));
+  return assumptionsFor(kind, eco).filter((a) => a !== "rate" || !observed);
 }
 
 /** Null when nothing fits the command center or a price the profit needs is missing. */
@@ -209,7 +221,7 @@ export function evaluateSetup(
     haulInM3: inputM3 * eco.resetDays,
     haulOutM3: outputPerDay * (product.volume ?? 0) * eco.resetDays,
     workingCapital: inputCost * eco.resetDays,
-    assumptions: assumptionsFor(spec.kind, eco),
+    assumptions: assumptionsOf(spec.kind, fit, eco),
   };
 }
 

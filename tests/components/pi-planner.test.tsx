@@ -156,7 +156,7 @@ describe("PiPlanner", () => {
     expect(notes).toHaveTextContent("3-day program");
     expect(notes).toHaveTextContent("Customs tax is charged on a fixed value per unit: raw 5, processed 400, refined 7,200, specialized 60,000, advanced 1,200,000 ISK. Exporting costs that value × the customs rate, importing half as much.");
     expect(notes).toHaveTextContent("With Instant, fees are the sales tax on what is sold. With Orders, they are the sales tax and broker fee on what is sold, plus the broker fee on what is bought.");
-    expect(notes).toHaveTextContent("An extraction planet is given one launchpad (10,000 m³). The model does not check that one reset's output fits in it; the setup's panel warns when it does not.");
+    expect(notes).toHaveTextContent("Extraction output is limited to what the planet's launchpad and storage hold for one reset.");
     expect(notes).toHaveTextContent("A factory's storage facilities are filled from the launchpad by hand.");
     expect(screen.getByLabelText(/^Low-sec extraction rate/)).toHaveAccessibleDescription("per head per hour at a 3-day program");
   });
@@ -172,24 +172,18 @@ describe("PiPlanner", () => {
     expect(panel()).toHaveTextContent("611 per head per hour (14-day program, scaled from 1,500 at 3 days)");
   });
 
-  it("warns when an extraction planet makes more than its launchpad holds", () => {
+  it("keeps an extraction planet's output to what its launchpad and storage hold", () => {
     show();
     const open = () => fireEvent.click(bodyRows(setups()).find((r) => /Extract.*Processed A/.test(r.textContent!))!);
     open();
-    expect(panel()).not.toHaveTextContent("more than the launchpad holds");
     fireEvent.change(screen.getByLabelText("Reset every"), { target: { value: "14" } });
     fireEvent.change(screen.getByLabelText(/^Low-sec extraction rate/), { target: { value: "20000" } });
-    expect(panel()).toHaveTextContent(/One reset's output \(\d\d,\d{3} m³\) is more than the launchpad holds \(10,000 m³\): collect sooner or add storage\./);
-  });
-
-  it("does not warn about a factory, whose output is not limited to one launchpad", () => {
-    const [setup] = buildTables(market, [characters[0]!], characters[0]!, DEFAULT_SETTINGS).setups;
-    render(
-      <SetupPanel
-        setup={{ ...setup!, haulOutM3: 50_000 }} index={indexProducts(market.products)} planetTypes={market.planetTypes}
-        selling="instant" assumes="" onClose={() => {}}
-      />,
-    );
+    const text = panel()!.textContent!;
+    const pads = Number(/(\d+) launchpads?/.exec(text)![1]);
+    const storage = Number(/(\d+) storage/.exec(text)?.[1] ?? 0);
+    const out = Number(/([\d,]+)\sm³\sout/.exec(text)![1]!.replaceAll(",", ""));
+    expect(out).toBeGreaterThan(10_000);
+    expect(out).toBeLessThanOrEqual(pads * 10_000 + storage * 12_000);
     expect(panel()).not.toHaveTextContent("more than the launchpad holds");
   });
 

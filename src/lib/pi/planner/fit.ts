@@ -3,11 +3,12 @@
 //
 // Every stage of a planet (heads on a raw, facilities making a product) can be expressed as "units
 // of the final product per hour that one of these supports", so output is the smallest of
-// count × capacity over the stages, capped by what the stored inputs last for. The best output is
-// therefore always some stage's count × capacity, or the storage cap itself. For each choice of
-// launchpads and storage the search walks those output levels and gives every stage the fewest
-// buildings that reach the level. Fewer buildings of a stage never use more power, CPU or ISK, so
-// this finds the same optimum as trying every combination of counts.
+// count × capacity over the stages, capped by what the launchpads and storage hold for one reset: a
+// factory's inputs, an extraction planet's output. The best output is therefore always some stage's
+// count × capacity, or the storage cap itself. For each choice of launchpads and storage the search
+// walks those output levels and gives every stage the fewest buildings that reach the level. Fewer
+// buildings of a stage never use more power, CPU or ISK, so this finds the same optimum as trying
+// every combination of counts.
 import type { PiProduct, PiRecipe } from "../types.js";
 import type { PiTier } from "../groups.js";
 import {
@@ -58,7 +59,7 @@ interface Stage {
   capacity: number;
 }
 
-/** A choice of launchpads and storage, and the output per hour its stored inputs allow. */
+/** A choice of launchpads and storage, and the output per hour its room for one reset allows. */
 interface Hub {
   launchpads: number;
   storage: number;
@@ -182,9 +183,13 @@ function isBetter(a: Candidate, b: Candidate): boolean {
  * full tie the first found stays. The order is: hubs as given (fewest launchpads, then fewest
  * storage facilities); within a hub the storage cap, then each stage in the order given, by rising
  * count.
+ *
+ * Once a hub has more room than the budget can use, every hub with at least as many launchpads and
+ * storage facilities is skipped: it leaves less for the stages, costs more and gains nothing.
  */
 function bestCandidate(stages: Stage[], hubs: Hub[], ccLevel: number): Candidate | null {
   let best: Candidate | null = null;
+  const roomy: Hub[] = [];
 
   /** Weighs the cheapest way to reach `target`; false when it is over budget. */
   const consider = (hub: Hub, target: number): boolean => {
@@ -202,7 +207,8 @@ function bestCandidate(stages: Stage[], hubs: Hub[], ccLevel: number): Candidate
   };
 
   for (const hub of hubs) {
-    if (Number.isFinite(hub.maxOutput)) consider(hub, hub.maxOutput);
+    if (roomy.some((r) => hub.launchpads >= r.launchpads && hub.storage >= r.storage)) continue;
+    if (!Number.isFinite(hub.maxOutput) || !consider(hub, hub.maxOutput)) roomy.push(hub);
     for (const stage of stages) {
       // Needs only grow with the target, so the first one over budget ends the walk.
       for (let n = 1; n * stage.capacity <= hub.maxOutput; n++) {
@@ -237,18 +243,41 @@ function toFit(
 }
 
 /**
- * Extract and process on one planet, with one launchpad and no storage. `productId` is a processed
- * product, or a refined one whose inputs' raws are all in `rawIds`. Null when it is neither, when
- * the recipe data is incomplete, or when nothing fits the command center.
+ * Every launchpad and storage count within budget, fewest launchpads first, then fewest storage.
+ * `m3PerUnit` is what must be held for each unit of the final product.
+ */
+function listHubs(m3PerUnit: number, resetHours: number, ccLevel: number): Hub[] {
+  const hubs: Hub[] = [];
+  const fits = (launchpads: number, storage: number) =>
+    withinBudget({ ...NO_BUILDINGS, launchpads, storage }, ccLevel);
+  for (let launchpads = 1; fits(launchpads, 0); launchpads++) {
+    for (let storage = 0; fits(launchpads, storage); storage++) {
+      const m3 =
+        launchpads * BUILDING.launchpad.capacity! + storage * BUILDING.storage.capacity!;
+      hubs.push({ launchpads, storage, maxOutput: m3 / (m3PerUnit * resetHours) });
+    }
+  }
+  return hubs;
+}
+
+/**
+ * Extract and process on one planet. `productId` is a processed product, or a refined one whose
+ * inputs' raws are all in `rawIds`. The rate is per head per hour, one for all raws or looked up
+ * per raw. One reset's output must fit in the launchpads and storage, so output is capped by what
+ * they hold. Null when the product is neither, when the recipe data, the product's volume or a rate
+ * is missing, or when nothing fits the command center.
  */
 export function fitExtraction(
   index: ProductIndex,
   productId: number,
   rawIds: ReadonlySet<number>,
-  ratePerHeadHour: number,
+  ratePerHeadHour: number | ((rawId: number) => number),
+  resetHours: number,
   ccLevel: number,
 ): Fit | null {
-  if (!(ratePerHeadHour > 0)) return null;
+  const volume = index.get(productId)?.volume;
+  if (volume == null || !(resetHours > 0)) return null;
+  const rateOf = typeof ratePerHeadHour === "number" ? () => ratePerHeadHour : ratePerHeadHour;
   const stages: Stage[] = [];
   const processed: { product: WithRecipe; perUnit: number }[] = [];
 
@@ -276,27 +305,13 @@ export function fitExtraction(
     }
   }
   for (const [rawId, perUnit] of rawPerUnit) {
-    stages.push({ runs: { rawId }, capacity: ratePerHeadHour / perUnit });
+    const rate = rateOf(rawId);
+    if (!(rate > 0)) return null;
+    stages.push({ runs: { rawId }, capacity: rate / perUnit });
   }
 
-  const hub: Hub = { launchpads: 1, storage: 0, maxOutput: Infinity };
-  const best = bestCandidate(stages, [hub], ccLevel);
+  const best = bestCandidate(stages, listHubs(volume, resetHours, ccLevel), ccLevel);
   return best && toFit(best, stages, new Map());
-}
-
-/** Every launchpad and storage count within budget, fewest launchpads first, then fewest storage. */
-function listHubs(inputM3PerUnit: number, resetHours: number, ccLevel: number): Hub[] {
-  const hubs: Hub[] = [];
-  const fits = (launchpads: number, storage: number) =>
-    withinBudget({ ...NO_BUILDINGS, launchpads, storage }, ccLevel);
-  for (let launchpads = 1; fits(launchpads, 0); launchpads++) {
-    for (let storage = 0; fits(launchpads, storage); storage++) {
-      const m3 =
-        launchpads * BUILDING.launchpad.capacity! + storage * BUILDING.storage.capacity!;
-      hubs.push({ launchpads, storage, maxOutput: m3 / (inputM3PerUnit * resetHours) });
-    }
-  }
-  return hubs;
 }
 
 /**
