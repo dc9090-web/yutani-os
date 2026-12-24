@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { getPool } from "../../db/client.js";
+import { PI_SKILL_IDS } from "../../db/pi.js";
+import { PI_GROUP_IDS } from "../../pi/groups.js";
 
 /**
  * "Has anything behind this resource changed?" answered without building it.
@@ -60,6 +62,39 @@ const PRICES_SQL = `
   JOIN market_prices p ON p.type_id = o.type_id
   GROUP BY o.character_id`;
 
+/** The prices of the PI goods. The market shows when each was read; the colonies only ask whether it ever was. */
+const piPricesSql = (row: string): string =>
+  `SELECT ${digest(row, "p.type_id")} AS d
+   FROM market_prices p JOIN sde_types t ON t.id = p.type_id WHERE t.group_id = ANY($1::int[])`;
+const PI_PRICE_ROW = "to_jsonb(p) - 'updated_at' - 'adjusted_price' - 'average_price'";
+
+/** What the colonies are built from besides the prices and the game data. */
+const PI_COLONY_TABLES: readonly [table: string, order: string, row: string][] = [
+  ["pi_colonies", "character_id, planet_id", "to_jsonb(t) - 'updated_at'"],
+  ["pi_colony_pins", "character_id, planet_id, pin_id", "to_jsonb(t) - 'updated_at'"],
+  ["pi_colony_checks", "character_id", "to_jsonb(t)"],
+  // The scope notice reads the scopes, which the global `characters` digest leaves out.
+  ["characters", "id", "jsonb_build_array(t.id, t.name, t.scopes)"],
+  ["character_tags", "id", "to_jsonb(t)"],
+  ["character_tag_map", "character_id, tag_id", "to_jsonb(t)"],
+];
+
+/** The PI resources leave out the `global` stamp, whose names table moves for unrelated reasons. */
+async function piStamps(version: string): Promise<InputStamps["pi"]> {
+  const pool = getPool();
+  const one = async (sql: string, params: unknown[] = []): Promise<string> =>
+    (await pool.query<{ d: string }>(sql, params)).rows[0].d;
+  const [marketPrices, colonyPrices, sde, skills, ...tables] = await Promise.all([
+    one(piPricesSql(PI_PRICE_ROW), [PI_GROUP_IDS]),
+    one(piPricesSql(`(${PI_PRICE_ROW} - 'jita_updated_at') || jsonb_build_object('priced', p.jita_updated_at IS NOT NULL)`), [PI_GROUP_IDS]),
+    one(`SELECT ${digest("to_jsonb(t)", "1")} AS d FROM sde_meta t`),
+    one(`SELECT ${digest("jsonb_build_array(t.character_id, t.skill_id, t.active_level)", "t.character_id, t.skill_id")} AS d
+         FROM character_skills t WHERE t.skill_id = ANY($1::int[])`, [PI_SKILL_IDS]),
+    ...PI_COLONY_TABLES.map(([table, order, row]) => one(`SELECT ${digest(row, order)} AS d FROM ${table} t`)),
+  ]);
+  return { market: hash([version, marketPrices, sde]), colonies: hash([version, colonyPrices, sde, skills, ...tables]) };
+}
+
 const hash = (parts: readonly string[]): string => createHash("sha256").update(parts.join("\n")).digest("base64url").slice(0, 22);
 
 export interface InputStamps {
@@ -69,6 +104,8 @@ export interface InputStamps {
   of(characterId: number, ...keys: CharacterStampKey[]): string;
   /** The same groups across every character, for the resources that show them all. */
   ofAll(...keys: CharacterStampKey[]): string;
+  /** The PI resources, each over its own inputs only. */
+  pi: { market: string; colonies: string };
 }
 
 /** `version` goes into every stamp: the same rows can render differently under other settings. */
@@ -101,8 +138,10 @@ export async function inputStamps(version: string): Promise<InputStamps> {
   const one = (id: string, keys: readonly CharacterStampKey[]): string =>
     keys.flatMap((key) => byKey.get(key)!.map((table) => table.get(id) ?? "")).join(",");
   const global = hash([version, ...globalRows]);
+  const pi = await piStamps(version);
   return {
     global,
+    pi,
     of: (characterId, ...keys) => hash([global, one(String(characterId), keys)]),
     ofAll: (...keys) => {
       const ids = new Set(keys.flatMap((key) => byKey.get(key)!.flatMap((table) => [...table.keys()])));

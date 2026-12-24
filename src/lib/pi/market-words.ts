@@ -15,6 +15,12 @@ export function spreadText(price: PiPrice | null): string {
   return spread === null ? DASH : `${spread.toFixed(1)}%`;
 }
 
+/** Under "Used in" for a product no recipe takes. */
+export const FINAL_PRODUCT = "nothing — a final product";
+
+/** "0.19 m³ per unit". */
+export const volumeText = (volume: number | null): string => `${volume === null ? DASH : grouped(volume)} m³ per unit`;
+
 /** "1.2M units for sale (48 orders)": one side of the market. */
 function side(volume: number | null, orders: number | null, what: string): string {
   const units = volume === null ? DASH : piUnits(volume);

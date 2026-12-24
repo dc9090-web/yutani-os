@@ -24,8 +24,8 @@ The ids are below the range EVE gives real players.
 
 **On this page:** [rules for every route](#rules-for-every-route), including the
 [clock-derived fields](#clock-derived-fields) a client must recompute, then one section per route in
-the order a phone fetches them: sync, sign-in, me, server, characters, overview, training overview, then
-each character's skills, training, clones, assets, wallet, ships and ship detail.
+the order a phone fetches them: sync, sign-in, me, server, characters, overview, training overview, the
+PI market and colonies, then each character's skills, training, clones, assets, wallet, ships and ship detail.
 
 ## Rules for every route
 
@@ -101,7 +101,7 @@ what is no longer listed. Paths are complete — use them as they are.
 interface SyncData { resources: { path: string; etag: string }[] }
 ```
 
-Listed: `me`, `characters`, `overview`, `training-overview`, and per character `skills`,
+Listed: `me`, `server`, `characters`, `overview`, `training-overview`, `pi/market`, `pi/colonies`, and per character `skills`,
 `training`, `clones`, `assets`, `wallet` (the balance), `wallet?kind=journal&offset=0&limit=500`,
 `wallet?kind=transactions&offset=0&limit=500`, `ships`, and one `ships/asset/{itemId}` or
 `ships/fit/{fittingId}` per card on the Ships screen.
@@ -253,6 +253,70 @@ progress = active ? queueProgress(live[0], now) : null
 rows[i]  = { position: i + 1, skill: q.skill, trainedLevel: max(0, q.level - 1), targetLevel: q.level,
              training: i === 0 && active, remaining: (see "Time left") }
 ```
+
+## `GET /api/v1/pi/market` — `pi/market.json`
+
+PI › Market: every planetary product by tier, with its Jita prices. No clock.
+
+```ts
+interface PiFact { label: string; value: string }
+interface PiMarketView {
+  pricesAt: string | null;   // ISO; the oldest Jita answer among the products. null: no prices yet
+  empty: string | null;      // the site's sentence while the game data is missing; `tiers` is then empty
+  tiers: { label: string; products: PiMarketProduct[] }[];   // Raw, Processed, Refined, Specialized, Advanced
+}
+interface PiMarketProduct {
+  typeId: number; name: string;
+  sell: string; buy: string; split: string;   // the row's price in each mode, "450 ISK" or "—"
+  figures: PiFact[];                          // Sell, Buy, Spread, 5% sell, 5% buy
+  facts: PiFact[];                            // On market; Made from or Found on; Used in; Volume
+}
+```
+
+## `GET /api/v1/pi/colonies` — `pi/colonies.json`
+
+PI › Colonies. Nothing in the body depends on when it was built: a colony changes only when an
+extractor program starts or ends, so every state is sent ahead of time as a **phase**.
+
+```ts
+interface PiColoniesView {
+  scopeNotice: string | null;   // who must log in again on the site; null for nobody
+  used: string;                 // "3 of 9"
+  characters: { id: number; name: string; slots: string; checkedAt: string | null }[];
+                                // by name. checkedAt ISO; null: not checked yet
+  totals: { from: string | null; isk: string; note: string }[];
+                                // all colonies together, by phase. Empty without colonies
+  empty: string | null;
+  colonies: PiColonyView[];     // by character, then planet. ⏱ sort by what is due
+  notes: string[];
+}
+interface PiColonyView {
+  key: string;                  // "9000001:40178000"
+  characterName: string; planetName: string; planetType: string; ccLevel: number;
+  sec: string; secClass: "sec-high" | "sec-low" | "sec-null";
+  extracting: string;           // names, or "—"
+  lastUpdate: string;           // ISO: when the owner last opened the planet in game
+  extractors: { text: string; endsAt: string | null }[];   // endsAt null: no program
+  stock: string[];
+  phases: PiColonyPhase[];      // at least one
+}
+interface PiColonyPhase {
+  from: string | null;          // ISO; null on the first phase
+  making: string;               // names, or "—"
+  isk: string;                  // "152k", "152k*" (leaves out goods with no price), "—"
+  loss: boolean;
+  due: { reason: "noProgram" | "extractor" | "inputs"; at: string | null }[];   // at null: now
+  idle: string;                 // shown when `due` is empty
+  factories: string[];
+  imports: { text: string; runsOutAt: string }[];
+  exports: string[];
+  unpriced: string | null;      // "No price for Raw A"; null when every good has one
+}
+```
+
+⏱ In `phases` and in `totals`, use the last phase whose `from` is null or has passed. In that phase
+the `due` entry with the earliest `at`, null meaning now, is what the colony needs; of two at the
+same moment, the one listed first.
 
 ## `GET /api/v1/characters/{id}/skills` — `characters/{id}/skills.json`
 

@@ -3,6 +3,7 @@ import { NextRequest, type NextResponse } from "next/server";
 import type { Pool } from "pg";
 import { closePool } from "../../../src/lib/db/client.js";
 import { createAppSession, revokeAppSession } from "../../../src/lib/db/app-sessions.js";
+import { PLANETS_SCOPE } from "../../../src/lib/auth/sso.js";
 import { SESSION_COOKIE, signPayload } from "../../../src/lib/auth/session.js";
 import { ALT, FIXTURE_EMAIL, MAIN, TRISTAN_FIT, TRISTAN_ITEM, seedApiFixtureDb } from "./fixture-data.js";
 
@@ -24,6 +25,8 @@ const ROUTES = ([
   [/^\/api\/v1\/characters$/, await import(`${R}/characters/route.js`)],
   [/^\/api\/v1\/overview$/, await import(`${R}/overview/route.js`)],
   [/^\/api\/v1\/training-overview$/, await import(`${R}/training-overview/route.js`)],
+  [/^\/api\/v1\/pi\/market$/, await import(`${R}/pi/market/route.js`)],
+  [/^\/api\/v1\/pi\/colonies$/, await import(`${R}/pi/colonies/route.js`)],
   [/^\/api\/v1\/characters\/(?<id>[^/]+)\/skills$/, await import(`${R}/characters/[id]/skills/route.js`)],
   [/^\/api\/v1\/characters\/(?<id>[^/]+)\/training$/, await import(`${R}/characters/[id]/training/route.js`)],
   [/^\/api\/v1\/characters\/(?<id>[^/]+)\/clones$/, await import(`${R}/characters/[id]/clones/route.js`)],
@@ -57,7 +60,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 describe("who may ask", () => {
   it("401s without a token or cookie, on every kind of route", async () => {
-    for (const path of ["/api/v1/me", "/api/v1/sync", "/api/v1/overview", `/api/v1/characters/${MAIN}/skills`, `/api/v1/characters/${MAIN}/ships/asset/${TRISTAN_ITEM}`]) {
+    for (const path of ["/api/v1/me", "/api/v1/sync", "/api/v1/overview", "/api/v1/pi/market", "/api/v1/pi/colonies", `/api/v1/characters/${MAIN}/skills`, `/api/v1/characters/${MAIN}/ships/asset/${TRISTAN_ITEM}`]) {
       const res = await get(path, {});
       expect(res.status).toBe(401);
       await expect(res.json()).resolves.toEqual({ error: "unauthorised" });
@@ -196,7 +199,7 @@ describe("GET /api/v1/sync", () => {
   it("lists everything a phone should hold, by the exact path to GET", async () => {
     const paths = (await syncList()).map((r) => r.path);
     expect(paths).toEqual([
-      "/api/v1/me", "/api/v1/server", "/api/v1/characters", "/api/v1/overview", "/api/v1/training-overview",
+      "/api/v1/me", "/api/v1/server", "/api/v1/characters", "/api/v1/overview", "/api/v1/training-overview", "/api/v1/pi/market", "/api/v1/pi/colonies",
       ...[MAIN, ALT, 9000003].flatMap((id) => [
         `/api/v1/characters/${id}/skills`, `/api/v1/characters/${id}/training`, `/api/v1/characters/${id}/clones`,
         `/api/v1/characters/${id}/assets`, `/api/v1/characters/${id}/wallet`,
@@ -288,6 +291,52 @@ describe("GET /api/v1/sync", () => {
       expect(paths).not.toContain(`/api/v1/characters/${MAIN}/ships/asset/1040000000050`);
       expect(paths).toContain(`/api/v1/characters/${MAIN}/ships/fit/7003`);
       expect((await get(`/api/v1/characters/${MAIN}/ships/fit/7003`)).status).toBe(200);
+    });
+
+    describe("on the PI pages", () => {
+      const MARKET = "/api/v1/pi/market";
+      const COLONIES = "/api/v1/pi/colonies";
+      const set = (sql: string) => () => pool.query(sql);
+      // Each change with the statement that takes it back.
+      const cases: [string, () => Promise<unknown>, () => Promise<unknown>, string[]][] = [
+        ["a price",
+          set("UPDATE market_prices SET jita_buy_max = 500 WHERE type_id = 3645"),
+          set("UPDATE market_prices SET jita_buy_max = 400 WHERE type_id = 3645"), [MARKET, COLONIES]],
+        ["the time a price was read",
+          set("UPDATE market_prices SET jita_updated_at = '2026-03-14T11:59:00Z' WHERE type_id = 2268"),
+          set("UPDATE market_prices SET jita_updated_at = '2026-03-14T11:00:00Z' WHERE type_id = 2268"), [MARKET]],
+        ["a command center upgrade",
+          set("UPDATE pi_colonies SET upgrade_level = 5 WHERE planet_id = 40178000"),
+          set("UPDATE pi_colonies SET upgrade_level = 4 WHERE planet_id = 40178000"), [COLONIES]],
+        ["a restarted program",
+          set("UPDATE pi_colony_pins SET expiry_time = expiry_time + interval '1 hour' WHERE expiry_time IS NOT NULL"),
+          set("UPDATE pi_colony_pins SET expiry_time = expiry_time - interval '1 hour' WHERE expiry_time IS NOT NULL"), [COLONIES]],
+        ["a later check",
+          set("UPDATE pi_colony_checks SET checked_at = checked_at + interval '30 minutes'"),
+          set("UPDATE pi_colony_checks SET checked_at = checked_at - interval '30 minutes'"), [COLONIES]],
+        ["a lost scope",
+          set("UPDATE characters SET scopes = '{}' WHERE id = 9000001"),
+          set(`UPDATE characters SET scopes = '{${PLANETS_SCOPE}}' WHERE id = 9000001`), [COLONIES]],
+        ["a trained colony skill",
+          set("UPDATE character_skills SET active_level = 5 WHERE character_id = 9000001 AND skill_id = 2495"),
+          set("UPDATE character_skills SET active_level = 4 WHERE character_id = 9000001 AND skill_id = 2495"), [COLONIES]],
+        ["the PI tag",
+          set("WITH tag AS (INSERT INTO character_tags (name) VALUES ('PI') RETURNING id) INSERT INTO character_tag_map (character_id, tag_id) SELECT 9000001, id FROM tag"),
+          set("DELETE FROM character_tags WHERE name = 'PI'"), [COLONIES]],
+        ["a price PI does not show",
+          set("UPDATE market_prices SET average_price = 1 WHERE type_id = 3645"),
+          set("UPDATE market_prices SET average_price = NULL WHERE type_id = 3645"), []],
+      ];
+
+      it.each(cases)("%s moves what shows it", async (_what, change, undo, moved) => {
+        const before = await syncList();
+        await change();
+        try {
+          expect(changed(before, await syncList()).filter((path) => path.startsWith("/api/v1/pi/"))).toEqual(moved);
+        } finally {
+          await undo();
+        }
+      });
     });
 
     it("still lists the very ETag each GET returns after all of that", async () => {

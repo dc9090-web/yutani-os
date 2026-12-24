@@ -1,0 +1,265 @@
+{
+  "data": {
+    "scopeNotice": "1 character needs to log in again so PI can read their colonies: Example Pilot Three.",
+    "used": "3 of 9",
+    "characters": [
+      {
+        "id": 9000001,
+        "name": "Example Pilot One",
+        "checkedAt": "2026-03-14T11:40:00.000Z",
+        "slots": "2 of 5 colonies"
+      },
+      {
+        "id": 9000003,
+        "name": "Example Pilot Three",
+        "checkedAt": null,
+        "slots": "0 of 1 colonies"
+      },
+      {
+        "id": 9000002,
+        "name": "Example Pilot Two",
+        "checkedAt": "2026-03-14T11:40:00.000Z",
+        "slots": "1 of 3 colonies"
+      }
+    ],
+    "totals": [
+      {
+        "from": null,
+        "isk": "868.8k",
+        "note": "before customs tax and fees"
+      },
+      {
+        "from": "2026-03-10T09:00:00.000Z",
+        "isk": "1.1M",
+        "note": "before customs tax and fees"
+      },
+      {
+        "from": "2026-03-12T08:00:00.000Z",
+        "isk": "1.25M",
+        "note": "before customs tax and fees"
+      },
+      {
+        "from": "2026-03-13T09:00:00.000Z",
+        "isk": "1.02M",
+        "note": "before customs tax and fees"
+      },
+      {
+        "from": "2026-03-15T08:00:00.000Z",
+        "isk": "868.8k",
+        "note": "before customs tax and fees"
+      }
+    ],
+    "empty": null,
+    "colonies": [
+      {
+        "key": "9000001:40178001",
+        "characterName": "Example Pilot One",
+        "planetName": "Tama II",
+        "planetType": "Gas",
+        "ccLevel": 4,
+        "sec": "0.3",
+        "secClass": "sec-low",
+        "extracting": "Ionic Solutions",
+        "lastUpdate": "2026-03-10T09:00:00.000Z",
+        "extractors": [
+          {
+            "text": "Ionic Solutions · 5 heads · 2.4k an hour · 171k in all",
+            "endsAt": "2026-03-13T09:00:00.000Z"
+          }
+        ],
+        "stock": [],
+        "phases": [
+          {
+            "from": null,
+            "making": "—",
+            "isk": "—",
+            "loss": false,
+            "due": [
+              {
+                "reason": "extractor",
+                "at": "2026-03-13T09:00:00.000Z"
+              }
+            ],
+            "idle": "Nothing running",
+            "factories": [],
+            "imports": [],
+            "exports": [],
+            "unpriced": null
+          },
+          {
+            "from": "2026-03-10T09:00:00.000Z",
+            "making": "Ionic Solutions",
+            "isk": "228k",
+            "loss": false,
+            "due": [
+              {
+                "reason": "extractor",
+                "at": "2026-03-13T09:00:00.000Z"
+              }
+            ],
+            "idle": "Nothing running",
+            "factories": [],
+            "imports": [],
+            "exports": [
+              "Ionic Solutions · 57k a day · 228k ISK at Jita buy"
+            ],
+            "unpriced": null
+          },
+          {
+            "from": "2026-03-13T09:00:00.000Z",
+            "making": "—",
+            "isk": "—",
+            "loss": false,
+            "due": [
+              {
+                "reason": "extractor",
+                "at": "2026-03-13T09:00:00.000Z"
+              }
+            ],
+            "idle": "Nothing running",
+            "factories": [],
+            "imports": [],
+            "exports": [],
+            "unpriced": null
+          }
+        ]
+      },
+      {
+        "key": "9000001:40178000",
+        "characterName": "Example Pilot One",
+        "planetName": "Tama IV",
+        "planetType": "Barren",
+        "ccLevel": 4,
+        "sec": "0.3",
+        "secClass": "sec-low",
+        "extracting": "Aqueous Liquids",
+        "lastUpdate": "2026-03-12T08:00:00.000Z",
+        "extractors": [
+          {
+            "text": "Aqueous Liquids · 5 heads · 2.4k an hour · 171k in all",
+            "endsAt": "2026-03-15T08:00:00.000Z"
+          }
+        ],
+        "stock": [],
+        "phases": [
+          {
+            "from": null,
+            "making": "—",
+            "isk": "—",
+            "loss": false,
+            "due": [
+              {
+                "reason": "extractor",
+                "at": "2026-03-15T08:00:00.000Z"
+              }
+            ],
+            "idle": "Nothing running",
+            "factories": [
+              "2 × Water · 0% of full rate"
+            ],
+            "imports": [],
+            "exports": [],
+            "unpriced": null
+          },
+          {
+            "from": "2026-03-12T08:00:00.000Z",
+            "making": "Water",
+            "isk": "152k",
+            "loss": false,
+            "due": [
+              {
+                "reason": "extractor",
+                "at": "2026-03-15T08:00:00.000Z"
+              }
+            ],
+            "idle": "Nothing running",
+            "factories": [
+              "2 × Water · 20% of full rate"
+            ],
+            "imports": [],
+            "exports": [
+              "Water · 380 a day · 152k ISK at Jita buy"
+            ],
+            "unpriced": null
+          },
+          {
+            "from": "2026-03-15T08:00:00.000Z",
+            "making": "—",
+            "isk": "—",
+            "loss": false,
+            "due": [
+              {
+                "reason": "extractor",
+                "at": "2026-03-15T08:00:00.000Z"
+              }
+            ],
+            "idle": "Nothing running",
+            "factories": [
+              "2 × Water · 0% of full rate"
+            ],
+            "imports": [],
+            "exports": [],
+            "unpriced": null
+          }
+        ]
+      },
+      {
+        "key": "9000002:49000001",
+        "characterName": "Example Pilot Two",
+        "planetName": "Perimeter I",
+        "planetType": "Barren",
+        "ccLevel": 3,
+        "sec": "0.9",
+        "secClass": "sec-high",
+        "extracting": "—",
+        "lastUpdate": "2026-03-14T06:00:00.000Z",
+        "extractors": [],
+        "stock": [
+          "Electrolytes · 3.8k",
+          "Water · 1.9k"
+        ],
+        "phases": [
+          {
+            "from": null,
+            "making": "Coolant",
+            "isk": "868.8k",
+            "loss": false,
+            "due": [
+              {
+                "reason": "inputs",
+                "at": "2026-03-16T06:00:00.000Z"
+              },
+              {
+                "reason": "inputs",
+                "at": "2026-03-15T06:00:00.000Z"
+              }
+            ],
+            "idle": "Nothing running",
+            "factories": [
+              "2 × Coolant · 100% of full rate"
+            ],
+            "imports": [
+              {
+                "text": "Electrolytes · 1.9k a day · 3.8k in stock",
+                "runsOutAt": "2026-03-16T06:00:00.000Z"
+              },
+              {
+                "text": "Water · 1.9k a day · 1.9k in stock",
+                "runsOutAt": "2026-03-15T06:00:00.000Z"
+              }
+            ],
+            "exports": [
+              "Coolant · 240 a day · 2.62M ISK at Jita buy"
+            ],
+            "unpriced": null
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "ISK a day is before customs tax and fees.",
+      "EVE only updates a colony when you open that planet in game, so stock is as of \"Seen in game\". Extractor timers stay exact."
+    ]
+  },
+  "generatedAt": "2026-03-14T12:00:00.000Z"
+}

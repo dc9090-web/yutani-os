@@ -22,6 +22,14 @@
         "etag": "\"idLyfDewmNlLsJW8K5rcfU_MdeGgDQ4S\""
       },
       {
+        "path": "/api/v1/pi/market",
+        "etag": "\"JUZswCh3CzgyiDklnB6znBIj_RXrD4ay\""
+      },
+      {
+        "path": "/api/v1/pi/colonies",
+        "etag": "\"u1F5D5kI19grlW5xg9Wg2r4njP5o_e9a\""
+      },
+      {
         "path": "/api/v1/characters/9000001/skills",
         "etag": "\"i1OK19eX-5ik2Lln7iTqUlCgfa4ueUXx\""
       },

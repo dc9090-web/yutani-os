@@ -1,0 +1,361 @@
+{
+  "data": {
+    "pricesAt": "2026-03-14T11:00:00.000Z",
+    "empty": null,
+    "tiers": [
+      {
+        "label": "Raw",
+        "products": [
+          {
+            "typeId": 2268,
+            "name": "Aqueous Liquids",
+            "sell": "5.20 ISK",
+            "buy": "4.10 ISK",
+            "split": "4.65 ISK",
+            "figures": [
+              {
+                "label": "Sell",
+                "value": "5.20 ISK"
+              },
+              {
+                "label": "Buy",
+                "value": "4.10 ISK"
+              },
+              {
+                "label": "Spread",
+                "value": "21.2%"
+              },
+              {
+                "label": "5% sell",
+                "value": "5.30 ISK"
+              },
+              {
+                "label": "5% buy",
+                "value": "4.00 ISK"
+              }
+            ],
+            "facts": [
+              {
+                "label": "On market",
+                "value": "90M units for sale (30 orders) · 40M units wanted (12 orders)"
+              },
+              {
+                "label": "Found on",
+                "value": "Barren, Gas, Ice, Oceanic, Storm, Temperate"
+              },
+              {
+                "label": "Used in",
+                "value": "Water"
+              },
+              {
+                "label": "Volume",
+                "value": "0.005 m³ per unit"
+              }
+            ]
+          },
+          {
+            "typeId": 2309,
+            "name": "Ionic Solutions",
+            "sell": "5.10 ISK",
+            "buy": "4.00 ISK",
+            "split": "4.55 ISK",
+            "figures": [
+              {
+                "label": "Sell",
+                "value": "5.10 ISK"
+              },
+              {
+                "label": "Buy",
+                "value": "4.00 ISK"
+              },
+              {
+                "label": "Spread",
+                "value": "21.6%"
+              },
+              {
+                "label": "5% sell",
+                "value": "5.20 ISK"
+              },
+              {
+                "label": "5% buy",
+                "value": "3.90 ISK"
+              }
+            ],
+            "facts": [
+              {
+                "label": "On market",
+                "value": "80M units for sale (25 orders) · 30M units wanted (10 orders)"
+              },
+              {
+                "label": "Found on",
+                "value": "Gas, Storm"
+              },
+              {
+                "label": "Used in",
+                "value": "Electrolytes"
+              },
+              {
+                "label": "Volume",
+                "value": "0.005 m³ per unit"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Processed",
+        "products": [
+          {
+            "typeId": 2390,
+            "name": "Electrolytes",
+            "sell": "460 ISK",
+            "buy": "410 ISK",
+            "split": "435 ISK",
+            "figures": [
+              {
+                "label": "Sell",
+                "value": "460.00 ISK"
+              },
+              {
+                "label": "Buy",
+                "value": "410.00 ISK"
+              },
+              {
+                "label": "Spread",
+                "value": "10.9%"
+              },
+              {
+                "label": "5% sell",
+                "value": "465.00 ISK"
+              },
+              {
+                "label": "5% buy",
+                "value": "405.00 ISK"
+              }
+            ],
+            "facts": [
+              {
+                "label": "On market",
+                "value": "1.1M units for sale (41 orders) · 800k units wanted (22 orders)"
+              },
+              {
+                "label": "Made from",
+                "value": "Ionic Solutions ×3,000 → 20 per 30 min"
+              },
+              {
+                "label": "Used in",
+                "value": "Coolant"
+              },
+              {
+                "label": "Volume",
+                "value": "0.19 m³ per unit"
+              }
+            ]
+          },
+          {
+            "typeId": 2389,
+            "name": "Plasmoids",
+            "sell": "470 ISK",
+            "buy": "420 ISK",
+            "split": "445 ISK",
+            "figures": [
+              {
+                "label": "Sell",
+                "value": "470.00 ISK"
+              },
+              {
+                "label": "Buy",
+                "value": "420.00 ISK"
+              },
+              {
+                "label": "Spread",
+                "value": "10.6%"
+              },
+              {
+                "label": "5% sell",
+                "value": "475.00 ISK"
+              },
+              {
+                "label": "5% buy",
+                "value": "415.00 ISK"
+              }
+            ],
+            "facts": [
+              {
+                "label": "On market",
+                "value": "1M units for sale (40 orders) · 700k units wanted (20 orders)"
+              },
+              {
+                "label": "Found on",
+                "value": "—"
+              },
+              {
+                "label": "Used in",
+                "value": "Superconductors"
+              },
+              {
+                "label": "Volume",
+                "value": "0.19 m³ per unit"
+              }
+            ]
+          },
+          {
+            "typeId": 3645,
+            "name": "Water",
+            "sell": "450 ISK",
+            "buy": "400 ISK",
+            "split": "425 ISK",
+            "figures": [
+              {
+                "label": "Sell",
+                "value": "450.00 ISK"
+              },
+              {
+                "label": "Buy",
+                "value": "400.00 ISK"
+              },
+              {
+                "label": "Spread",
+                "value": "11.1%"
+              },
+              {
+                "label": "5% sell",
+                "value": "455.00 ISK"
+              },
+              {
+                "label": "5% buy",
+                "value": "395.00 ISK"
+              }
+            ],
+            "facts": [
+              {
+                "label": "On market",
+                "value": "1.2M units for sale (48 orders) · 850k units wanted (1 order)"
+              },
+              {
+                "label": "Made from",
+                "value": "Aqueous Liquids ×3,000 → 20 per 30 min"
+              },
+              {
+                "label": "Used in",
+                "value": "Coolant, Superconductors"
+              },
+              {
+                "label": "Volume",
+                "value": "0.19 m³ per unit"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Refined",
+        "products": [
+          {
+            "typeId": 9832,
+            "name": "Coolant",
+            "sell": "11.7k ISK",
+            "buy": "10.9k ISK",
+            "split": "11.3k ISK",
+            "figures": [
+              {
+                "label": "Sell",
+                "value": "11,700.00 ISK"
+              },
+              {
+                "label": "Buy",
+                "value": "10,900.00 ISK"
+              },
+              {
+                "label": "Spread",
+                "value": "6.8%"
+              },
+              {
+                "label": "5% sell",
+                "value": "11,800.00 ISK"
+              },
+              {
+                "label": "5% buy",
+                "value": "10,800.00 ISK"
+              }
+            ],
+            "facts": [
+              {
+                "label": "On market",
+                "value": "500k units for sale (42 orders) · 250k units wanted (17 orders)"
+              },
+              {
+                "label": "Made from",
+                "value": "Electrolytes ×40, Water ×40 → 5 per hour"
+              },
+              {
+                "label": "Used in",
+                "value": "nothing — a final product"
+              },
+              {
+                "label": "Volume",
+                "value": "0.75 m³ per unit"
+              }
+            ]
+          },
+          {
+            "typeId": 9838,
+            "name": "Superconductors",
+            "sell": "—",
+            "buy": "—",
+            "split": "—",
+            "figures": [
+              {
+                "label": "Sell",
+                "value": "—"
+              },
+              {
+                "label": "Buy",
+                "value": "—"
+              },
+              {
+                "label": "Spread",
+                "value": "—"
+              },
+              {
+                "label": "5% sell",
+                "value": "—"
+              },
+              {
+                "label": "5% buy",
+                "value": "—"
+              }
+            ],
+            "facts": [
+              {
+                "label": "On market",
+                "value": "—"
+              },
+              {
+                "label": "Made from",
+                "value": "Plasmoids ×40, Water ×40 → 5 per hour"
+              },
+              {
+                "label": "Used in",
+                "value": "nothing — a final product"
+              },
+              {
+                "label": "Volume",
+                "value": "0.75 m³ per unit"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Specialized",
+        "products": []
+      },
+      {
+        "label": "Advanced",
+        "products": []
+      }
+    ]
+  },
+  "generatedAt": "2026-03-14T12:00:00.000Z"
+}

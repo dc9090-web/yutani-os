@@ -60,6 +60,11 @@ const CUSTOMS_CODE_EXPERTISE = 33467;
 const ACCOUNTING = 16622;
 const BROKER_RELATIONS = 3446;
 
+/** The skills getPiCharacterSkillRows reads. */
+export const PI_SKILL_IDS: readonly number[] = [
+  INTERPLANETARY_CONSOLIDATION, COMMAND_CENTER_UPGRADES, CUSTOMS_CODE_EXPERTISE, ACCOUNTING, BROKER_RELATIONS,
+];
+
 export const EXTRACTOR_GROUP_ID = 1026;
 /** The buildings of a colony that extract and that make something. */
 export const EXTRACTOR_CONTROL_GROUP_ID = 1063;
@@ -130,7 +135,7 @@ export async function getPiCharacterSkillRows(): Promise<PiCharacterSkillRow[]> 
      FROM characters c LEFT JOIN character_skills s ON s.character_id = c.id
      GROUP BY c.id
      ORDER BY c.name, c.id`,
-    [INTERPLANETARY_CONSOLIDATION, COMMAND_CENTER_UPGRADES, CUSTOMS_CODE_EXPERTISE, ACCOUNTING, BROKER_RELATIONS]);
+    [...PI_SKILL_IDS]);
   return rows;
 }
 

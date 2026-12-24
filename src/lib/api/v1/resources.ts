@@ -7,6 +7,7 @@ import { loadAssets } from "../../pages/assets.js";
 import { loadCharacters } from "../../pages/characters.js";
 import { loadClones } from "../../pages/clones.js";
 import { loadOverview } from "../../pages/overview.js";
+import { loadPiColoniesView, loadPiMarketView } from "../../pages/pi-api.js";
 import { loadAssetSheet, loadFittingSheet, loadShips } from "../../pages/ships.js";
 import { loadSkills, loadTraining, loadTrainingOverview } from "../../pages/skills.js";
 import { loadWalletRows, loadWalletSummary, WALLET_MAX_LIMIT, type WalletKind } from "../../pages/wallet.js";
@@ -48,6 +49,17 @@ export const overviewResource = (): Resource => ({
 export const trainingOverviewResource = (): Resource => ({
   path: "/api/v1/training-overview", clock: true,
   build: async (now) => loadTrainingOverview(await listCharacters(), now),
+});
+
+export const piMarketResource = (): Resource => ({
+  path: "/api/v1/pi/market", clock: false,
+  build: () => loadPiMarketView(),
+});
+
+/** No clock: every state a colony will pass through is in the body. */
+export const piColoniesResource = (): Resource => ({
+  path: "/api/v1/pi/colonies", clock: false,
+  build: () => loadPiColoniesView(),
 });
 
 const base = (characterId: number): string => `/api/v1/characters/${characterId}`;

@@ -1,7 +1,7 @@
 "use client";
 import { Fragment, useEffect, useRef } from "react";
 import { PI_TIER_LABELS } from "../../lib/pi/groups.js";
-import { iskOrDash, onMarketText, perCycleText, spreadText } from "../../lib/pi/market-words.js";
+import { FINAL_PRODUCT, iskOrDash, onMarketText, perCycleText, spreadText, volumeText } from "../../lib/pi/market-words.js";
 import { usedIn } from "../../lib/pi/relations.js";
 import type { PiPlanetType, PiProduct } from "../../lib/pi/types.js";
 import { grouped } from "../../lib/view/format.js";
@@ -74,11 +74,11 @@ export function PiPanel({ product, products, planetTypes, onSelect, onClose }: {
           </p>
         )}
         <p>
-          Used in: {uses.length === 0 ? "nothing — a final product" : <ProductLinks items={uses} products={products} onSelect={pick} />}
+          Used in: {uses.length === 0 ? FINAL_PRODUCT : <ProductLinks items={uses} products={products} onSelect={pick} />}
         </p>
       </div>
       <div className="pi-foot">
-        <span className="yo-mono">{product.volume === null ? DASH : grouped(product.volume)} m³ per unit</span>
+        <span className="yo-mono">{volumeText(product.volume)}</span>
         <a className="pi-link" href={`https://market.fuzzwork.co.uk/type/${product.typeId}/`} target="_blank" rel="noreferrer">Fuzzwork ↗</a>
       </div>
     </PanelShell>

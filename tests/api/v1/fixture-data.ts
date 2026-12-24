@@ -3,10 +3,11 @@ import { resetDb, resetSde } from "../../db/helpers.js";
 import { resetDogmaCache } from "../../../src/lib/dogma/sde-loader.js";
 import { loadSync, resetSyncCache } from "../../../src/lib/api/v1/sync.js";
 import {
-  assetsResource, charactersResource, clonesResource, meResource, serverResource, overviewResource, shipDetailResource, shipsResource,
+  assetsResource, charactersResource, clonesResource, meResource, piColoniesResource, piMarketResource, serverResource, overviewResource, shipDetailResource, shipsResource,
   skillsResource, trainingOverviewResource, trainingResource, walletRowsResource, walletSummaryResource, type ShipDetailKind,
 } from "../../../src/lib/api/v1/resources.js";
 import type { Resource } from "../../../src/lib/api/v1/respond.js";
+import { seedPi } from "./fixture-pi.js";
 import { importApiSde } from "./fixture-sde.js";
 
 /**
@@ -200,6 +201,7 @@ export async function seedApiFixtureDb(): Promise<Pool> {
        ($1, 0, 3329, 4, 8000, 45255, 21000), ($1, 1, 3302, 4, 8000, 45255, 8000)`, [ALT]);
   await pool.query(
     "INSERT INTO character_location (character_id, solar_system_id, ship_item_id, ship_type_id, ship_name, online) VALUES ($1, $2, 1040000000900, 587, 'Second Wind', true)", [ALT, PERIMETER]);
+  await seedPi(pool);
   return pool;
 }
 
@@ -214,7 +216,7 @@ export function fixtureFile(path: string): string {
 
 function resourceFor(path: string): Resource {
   const who = { email: FIXTURE_EMAIL };
-  const globals = [meResource(who), serverResource(), charactersResource(), overviewResource(), trainingOverviewResource()];
+  const globals = [meResource(who), serverResource(), charactersResource(), overviewResource(), trainingOverviewResource(), piMarketResource(), piColoniesResource()];
   const found = globals.find((r) => r.path === path);
   if (found !== undefined) return found;
   const match = /^\/api\/v1\/characters\/(\d+)\/(.+)$/.exec(path);
