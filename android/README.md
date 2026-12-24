@@ -91,8 +91,10 @@ a Revoke button; a revoked phone is signed out the next time it reaches the site
 
 ## Using it
 
-- Swipe left or right to move between Overview, Skills, Clones, Ships, Assets and Wallet, or tap a
-  section in the strip under the logo.
+- Swipe left or right to move between Overview, Skills, Clones, Ships, Assets, Wallet and PI, or tap
+  a section in the strip under the logo.
+- PI covers all characters and opens on Colonies (what needs you first), with Market and Planner tabs
+  beside it. It is read-only: the planner's settings are changed on the site.
 - The dropdown under a page title picks the character. The choice is remembered.
 - Long-press an item, module, implant or skill for its description.
 - Pull down on any screen to sync now. "Sync now" and "Sign out" are under the button with your initials.

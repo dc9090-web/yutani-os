@@ -38,7 +38,8 @@ export JAVA_HOME=~/tools/jdk-21 ANDROID_HOME=~/Android/Sdk
   scrolls sideways inside a screen competes with that gesture; avoid it.
 - The app computes nothing the site computes. It shows the strings the API sends. The exceptions:
   anything that depends on the current time (recomputed from the raw times beside it, see
-  `time/Format.kt` and `model/Training.kt`) and the drone selector's sum.
+  `time/Format.kt`, `model/Training.kt` and `model/PiClock.kt`; PI resources send phases, of which the
+  phone picks the one in force) and the drone selector's sum.
 - Models are hand-written `@Serializable` classes with defaults, checked against the fixtures by a test.
 - The site address, the Google client ID and the signing key are never in the repo
   (`local.properties`, `keystore.properties`, both git-ignored).

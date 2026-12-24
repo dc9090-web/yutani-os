@@ -15,7 +15,7 @@ One Next.js app, one sync worker, one Postgres. Pages never call ESI: the worker
 [![Mantine](https://img.shields.io/badge/Mantine-9-339af0?logo=mantine&logoColor=white)](https://mantine.dev/)
 [![EVE SSO](https://img.shields.io/badge/EVE_SSO-PKCE-f5a623)](https://developers.eveonline.com/)
 [![ESI](https://img.shields.io/badge/ESI-2026--08--18-5fd3e8)](https://developers.eveonline.com/api-explorer)
-[![Tests](https://img.shields.io/badge/vitest-1%2C710_passing-43d9a0?logo=vitest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/vitest-2%2C493_passing-43d9a0?logo=vitest&logoColor=white)](tests/)
 [![Docker](https://img.shields.io/badge/Docker-Compose_%2B_Traefik-2496ed?logo=docker&logoColor=white)](deploy/)
 [![Android](https://img.shields.io/badge/Android-Kotlin_Multiplatform-3ddc84?logo=android&logoColor=white)](android/)
 
@@ -50,10 +50,10 @@ You sign in with Google, add your characters with EVE SSO, and the worker syncs 
 | 🚀 | **Ships** | Every fitted ship you own and every saved fit, with DPS, EHP, speed, capacitor, CPU and powergrid, missing skills and Jita value. |
 | 📦 | **Assets** | Every location as a tree: ships with their fitted modules, containers, blueprints and stacks. |
 | 💰 | **Wallet** | Balance, journal and transactions. |
-| 🪐 | **PI** | Every planetary product from raw to advanced with its Jita price, what it is made from and used in, and which planet types can supply it. The **Planner** ranks every way to run one planet by its profit per day after customs tax and market fees, for your characters' skills and your reset time, and shows what each product earns when you make everything yourself. **Where** scores the low-sec systems near Jita and keeps the customs tax and extractor figures you read in-game for each planet, used in place of the assumed ones. **The plan** gives every planet of your characters a setup, with totals, hauling and warnings where it leans on a thin market or an assumption. Every ranked setup and planned planet has a **Copy** button that puts an EVE colony template for it on the clipboard. **Colonies** lists your characters' planets with their extractor timers, the one that needs you soonest first, what each makes, and an estimate of its ISK a day before customs tax and fees. Once any character has the tag **PI**, only tagged characters are listed there, plus any other that runs a colony. |
+| 🪐 | **PI** | Every planetary product from raw to advanced with its Jita price, what it is made from and used in, and which planet types can supply it. The **Planner** ranks every way to run one planet by its profit per day after customs tax and market fees, for your characters' skills and your reset time, and shows what each product earns when you make everything yourself. The planner's settings are kept on the server, so every browser and the phone app work from the same ones. **Where** scores the low-sec systems near Jita and keeps the customs tax and extractor figures you read in-game for each planet, used in place of the assumed ones. **The plan** gives every planet of your characters a setup, with totals, hauling and warnings where it leans on a thin market or an assumption. Every ranked setup and planned planet has a **Copy** button that puts an EVE colony template for it on the clipboard. **Colonies** lists your characters' planets with their extractor timers, the one that needs you soonest first, what each makes, and an estimate of its ISK a day before customs tax and fees. Once any character has the tag **PI**, only tagged characters are listed there, plus any other that runs a colony. |
 | ⚙️ | **Settings** | Accounts, characters, tags, signed-in phones, the static-data build, and what each sync job last did. |
 
-The **[Android app](#-the-android-app)** shows the same screens, minus PI and Settings, from a copy kept on the phone.
+The **[Android app](#-the-android-app)** shows the same screens, minus Settings, from a copy kept on the phone.
 
 Only Google accounts on your allow-list can sign in. EVE SSO is used afterwards, from Settings, to add each character.
 
@@ -181,7 +181,7 @@ The details, for the curious:
 *The app, drawn from the invented characters in the contract fixtures.*
 </div>
 
-A native app in [`android/`](android/) (Kotlin Multiplatform, Compose) with the site's look and its read-only screens: Overview, Skills, Clones, Ships and ship detail, Assets and Wallet.
+A native app in [`android/`](android/) (Kotlin Multiplatform, Compose) with the site's look and its read-only screens: Overview, Skills, Clones, Ships and ship detail, Assets, Wallet and PI (Market, Planner and Colonies; the planner's settings are changed on the site).
 
 - 📥 **The phone holds everything.** After sign-in it downloads every screen for every character, including ones never opened. Screens open from that copy at once and work with no connection.
 - 🔄 **Only what changed.** A sync is one small request for the list of tags, then one request per resource whose tag differs. With nothing new that is a single round trip.
@@ -345,8 +345,8 @@ The full specification, with every page drawn for desktop and phone, is in [`doc
 ## 🧪 Tests
 
 ```bash
-npm test                                   # the site: 1,710 tests in 185 files
-cd android && ./gradlew :shared:jvmTest    # the app: 91 tests
+npm test                                   # the site: 2,493 tests in 236 files
+cd android && ./gradlew :shared:jvmTest    # the app: 114 tests
 ```
 
 - **The site's suite** covers both sign-in flows, the app API and its contract fixtures, the ESI client's rate limiting, the SDE importer, the dogma engine against real fits, the skill timeline and remap optimiser, and the React components. The database tests need a Postgres on port 5432; `compose.dev.yml` provides one.
