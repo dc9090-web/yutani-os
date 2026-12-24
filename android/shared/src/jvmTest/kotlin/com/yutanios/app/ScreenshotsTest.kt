@@ -5,6 +5,7 @@ import com.yutanios.app.screens.AssetsScreen
 import com.yutanios.app.screens.ClonesScreen
 import com.yutanios.app.screens.OverviewScreen
 import com.yutanios.app.screens.PiScreen
+import com.yutanios.app.screens.PiTab
 import com.yutanios.app.screens.ShipDetailScreen
 import com.yutanios.app.screens.ShipsScreen
 import com.yutanios.app.screens.SkillsScreen
@@ -28,6 +29,8 @@ class ScreenshotsTest {
         Shots.shot("assets", Section.Assets) { AssetsScreen(character) }
         Shots.shot("wallet", Section.Wallet) { WalletScreen(character) }
         Shots.shot("pi-colonies", Section.PI) { PiScreen() }
+        Shots.shot("pi-market", Section.PI) { PiScreen(initialTab = PiTab.Market) }
+        Shots.shot("pi-planner", Section.PI, heightDp = 12000) { PiScreen(initialTab = PiTab.Planner) }
         Shots.shot("ships", Section.Ships) { ShipsScreen(character, {}, {}) }
         Shots.shot("ship-asset", Section.Ships) { ShipDetailScreen(Paths.shipAsset(character, 1040000000001), {}) }
         Shots.shot("ship-fit", Section.Ships) { ShipDetailScreen(Paths.shipFit(character, 7001), {}) }

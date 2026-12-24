@@ -57,11 +57,12 @@ internal fun LazyListScope.piColonies(state: Res<PiColonies>, rows: List<PiColon
         data.empty?.let { item(key = "col-empty") { Card { Empty(it) } } }
         return
     }
-    items(rows.size, key = { "col-${rows[it].colony.key}" }) { i ->
+    items(rows.size, key = { "colony:${rows[it].colony.key}" }) { i ->
         val row = rows[i]
         val last = i == rows.lastIndex
         Column(Modifier.cardSegment(first = i == 0, last = last)) {
-            ColonyRow(row, now, row.colony.key in open) { onToggle(row.colony.key) }
+            val key = "colony:${row.colony.key}"
+            ColonyRow(row, now, key in open) { onToggle(key) }
             if (!last) RowLine()
         }
     }
