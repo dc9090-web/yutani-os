@@ -78,4 +78,12 @@ export async function seedPi(pool: Pool): Promise<void> {
   ]);
   // The write stamps the check with the real time.
   await pool.query("UPDATE pi_colony_checks SET checked_at = $1", [CHECKED_AT]);
+
+  // The planner: the settings saved on the site, and two readings typed in. Water's raw is not one the
+  // colony on Tama II extracts: a colony's own reading would replace the typed one.
+  await pool.query(`INSERT INTO pi_planner_settings (settings) VALUES ('{"characterIds":[9000001]}')`);
+  await pool.query("INSERT INTO pi_planet_observations (planet_id, customs_tax, npc_office) VALUES ($1, 0.05, false)", [TAMA_IV]);
+  await pool.query(
+    "INSERT INTO pi_resource_observations (planet_id, type_id, units_per_hour, heads, program_hours) VALUES ($1, $2, 28000, 10, 72)",
+    [TAMA_II, AQUEOUS]);
 }

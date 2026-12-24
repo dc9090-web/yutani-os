@@ -13,7 +13,12 @@ vi.mock("../../../src/lib/ships/load.js", async (original) => {
   const real = await original<typeof import("../../../src/lib/ships/load.js")>();
   return { ...real, loadFitData: vi.fn(real.loadFitData) };
 });
+vi.mock("../../../src/lib/pi/planner/view.js", async (original) => {
+  const real = await original<typeof import("../../../src/lib/pi/planner/view.js")>();
+  return { ...real, planFor: vi.fn(real.planFor) };
+});
 const { loadFitData } = await import("../../../src/lib/ships/load.js");
+const { planFor } = await import("../../../src/lib/pi/planner/view.js");
 const { resetSyncCache } = await import("../../../src/lib/api/v1/sync.js");
 
 type Handler = (req: NextRequest, ctx: { params: Promise<never> }) => Promise<NextResponse>;
@@ -26,6 +31,7 @@ const ROUTES = ([
   [/^\/api\/v1\/overview$/, await import(`${R}/overview/route.js`)],
   [/^\/api\/v1\/training-overview$/, await import(`${R}/training-overview/route.js`)],
   [/^\/api\/v1\/pi\/market$/, await import(`${R}/pi/market/route.js`)],
+  [/^\/api\/v1\/pi\/planner$/, await import(`${R}/pi/planner/route.js`)],
   [/^\/api\/v1\/pi\/colonies$/, await import(`${R}/pi/colonies/route.js`)],
   [/^\/api\/v1\/characters\/(?<id>[^/]+)\/skills$/, await import(`${R}/characters/[id]/skills/route.js`)],
   [/^\/api\/v1\/characters\/(?<id>[^/]+)\/training$/, await import(`${R}/characters/[id]/training/route.js`)],
@@ -60,7 +66,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 describe("who may ask", () => {
   it("401s without a token or cookie, on every kind of route", async () => {
-    for (const path of ["/api/v1/me", "/api/v1/sync", "/api/v1/overview", "/api/v1/pi/market", "/api/v1/pi/colonies", `/api/v1/characters/${MAIN}/skills`, `/api/v1/characters/${MAIN}/ships/asset/${TRISTAN_ITEM}`]) {
+    for (const path of ["/api/v1/me", "/api/v1/sync", "/api/v1/overview", "/api/v1/pi/market", "/api/v1/pi/planner", "/api/v1/pi/colonies", `/api/v1/characters/${MAIN}/skills`, `/api/v1/characters/${MAIN}/ships/asset/${TRISTAN_ITEM}`]) {
       const res = await get(path, {});
       expect(res.status).toBe(401);
       await expect(res.json()).resolves.toEqual({ error: "unauthorised" });
@@ -199,7 +205,7 @@ describe("GET /api/v1/sync", () => {
   it("lists everything a phone should hold, by the exact path to GET", async () => {
     const paths = (await syncList()).map((r) => r.path);
     expect(paths).toEqual([
-      "/api/v1/me", "/api/v1/server", "/api/v1/characters", "/api/v1/overview", "/api/v1/training-overview", "/api/v1/pi/market", "/api/v1/pi/colonies",
+      "/api/v1/me", "/api/v1/server", "/api/v1/characters", "/api/v1/overview", "/api/v1/training-overview", "/api/v1/pi/market", "/api/v1/pi/planner", "/api/v1/pi/colonies",
       ...[MAIN, ALT, 9000003].flatMap((id) => [
         `/api/v1/characters/${id}/skills`, `/api/v1/characters/${id}/training`, `/api/v1/characters/${id}/clones`,
         `/api/v1/characters/${id}/assets`, `/api/v1/characters/${id}/wallet`,
@@ -295,13 +301,14 @@ describe("GET /api/v1/sync", () => {
 
     describe("on the PI pages", () => {
       const MARKET = "/api/v1/pi/market";
+      const PLANNER = "/api/v1/pi/planner";
       const COLONIES = "/api/v1/pi/colonies";
       const set = (sql: string) => () => pool.query(sql);
       // Each change with the statement that takes it back.
       const cases: [string, () => Promise<unknown>, () => Promise<unknown>, string[]][] = [
         ["a price",
           set("UPDATE market_prices SET jita_buy_max = 500 WHERE type_id = 3645"),
-          set("UPDATE market_prices SET jita_buy_max = 400 WHERE type_id = 3645"), [MARKET, COLONIES]],
+          set("UPDATE market_prices SET jita_buy_max = 400 WHERE type_id = 3645"), [MARKET, PLANNER, COLONIES]],
         ["the time a price was read",
           set("UPDATE market_prices SET jita_updated_at = '2026-03-14T11:59:00Z' WHERE type_id = 2268"),
           set("UPDATE market_prices SET jita_updated_at = '2026-03-14T11:00:00Z' WHERE type_id = 2268"), [MARKET]],
@@ -310,7 +317,7 @@ describe("GET /api/v1/sync", () => {
           set("UPDATE pi_colonies SET upgrade_level = 4 WHERE planet_id = 40178000"), [COLONIES]],
         ["a restarted program",
           set("UPDATE pi_colony_pins SET expiry_time = expiry_time + interval '1 hour' WHERE expiry_time IS NOT NULL"),
-          set("UPDATE pi_colony_pins SET expiry_time = expiry_time - interval '1 hour' WHERE expiry_time IS NOT NULL"), [COLONIES]],
+          set("UPDATE pi_colony_pins SET expiry_time = expiry_time - interval '1 hour' WHERE expiry_time IS NOT NULL"), [PLANNER, COLONIES]],
         ["a later check",
           set("UPDATE pi_colony_checks SET checked_at = checked_at + interval '30 minutes'"),
           set("UPDATE pi_colony_checks SET checked_at = checked_at - interval '30 minutes'"), [COLONIES]],
@@ -319,14 +326,48 @@ describe("GET /api/v1/sync", () => {
           set(`UPDATE characters SET scopes = '{${PLANETS_SCOPE}}' WHERE id = 9000001`), [COLONIES]],
         ["a trained colony skill",
           set("UPDATE character_skills SET active_level = 5 WHERE character_id = 9000001 AND skill_id = 2495"),
-          set("UPDATE character_skills SET active_level = 4 WHERE character_id = 9000001 AND skill_id = 2495"), [COLONIES]],
+          set("UPDATE character_skills SET active_level = 4 WHERE character_id = 9000001 AND skill_id = 2495"), [PLANNER, COLONIES]],
         ["the PI tag",
           set("WITH tag AS (INSERT INTO character_tags (name) VALUES ('PI') RETURNING id) INSERT INTO character_tag_map (character_id, tag_id) SELECT 9000001, id FROM tag"),
           set("DELETE FROM character_tags WHERE name = 'PI'"), [COLONIES]],
+        ["another reset time",
+          set(`UPDATE pi_planner_settings SET settings = settings || '{"resetDays":7}'`),
+          set(`UPDATE pi_planner_settings SET settings = settings - 'resetDays'`), [PLANNER]],
+        ["a customs tax read in game",
+          set("UPDATE pi_planet_observations SET customs_tax = 0.2"),
+          set("UPDATE pi_planet_observations SET customs_tax = 0.05"), [PLANNER]],
+        ["an extraction rate read in game",
+          set("UPDATE pi_resource_observations SET units_per_hour = 40000"),
+          set("UPDATE pi_resource_observations SET units_per_hour = 28000"), [PLANNER]],
+        ["a trained command center skill",
+          set("UPDATE character_skills SET active_level = 5 WHERE character_id = 9000001 AND skill_id = 2505"),
+          set("UPDATE character_skills SET active_level = 4 WHERE character_id = 9000001 AND skill_id = 2505"), [PLANNER]],
         ["a price PI does not show",
           set("UPDATE market_prices SET average_price = 1 WHERE type_id = 3645"),
           set("UPDATE market_prices SET average_price = NULL WHERE type_id = 3645"), []],
       ];
+
+      it("plans again only when something the plan rests on changed", async () => {
+        await syncList();
+        vi.mocked(planFor).mockClear();
+        await pool.query("UPDATE pi_colony_checks SET checked_at = now()");
+        await pool.query("UPDATE market_prices SET jita_updated_at = now() WHERE jita_updated_at IS NOT NULL");
+        await pool.query("UPDATE pi_planner_settings SET updated_at = now()");
+        await syncList();
+        expect(planFor).not.toHaveBeenCalled();
+      });
+
+      // With the seeded row's one character the defaults plan the same, so the row has to say something else first.
+      it("dropping the stored settings moves the planner", async () => {
+        await pool.query(`UPDATE pi_planner_settings SET settings = settings || '{"resetDays":7}'`);
+        const before = await syncList();
+        await pool.query("DELETE FROM pi_planner_settings");
+        try {
+          expect(changed(before, await syncList())).toEqual([PLANNER]);
+        } finally {
+          await pool.query(`INSERT INTO pi_planner_settings (settings) VALUES ('{"characterIds":[9000001]}')`);
+        }
+      });
 
       it.each(cases)("%s moves what shows it", async (_what, change, undo, moved) => {
         const before = await syncList();

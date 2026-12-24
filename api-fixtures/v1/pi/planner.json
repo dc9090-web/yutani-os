@@ -1,0 +1,589 @@
+{
+  "data": {
+    "settings": [
+      {
+        "label": "Reset every",
+        "value": "3 days"
+      },
+      {
+        "label": "Selling",
+        "value": "Instant"
+      },
+      {
+        "label": "Seller",
+        "value": "Lowest fees (Example Pilot One)"
+      },
+      {
+        "label": "Factory inputs",
+        "value": "Bought in Jita"
+      },
+      {
+        "label": "Search within",
+        "value": "6 jumps of Jita"
+      },
+      {
+        "label": "Characters",
+        "value": "Example Pilot One"
+      }
+    ],
+    "empty": null,
+    "body": {
+      "make": {
+        "empty": null,
+        "top": 15,
+        "rows": [
+          {
+            "key": "f:9832:1",
+            "typeId": 9832,
+            "name": "Coolant",
+            "tag": "Factory",
+            "detail": "processed → refined",
+            "main": "2.94M",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "53.26M"
+              },
+              {
+                "label": "Margin",
+                "value": "11.3%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "22,000 m³ in · 5,428 m³ out"
+              },
+              {
+                "label": "Setup cost",
+                "value": "10.69M"
+              }
+            ],
+            "lines": [
+              "21 Advanced Industry Facilities, 1 launchpad, 1 storage · setup 10.69M ISK",
+              "In per day: 19,298 Electrolytes at 465.00 ISK, 19,298 Water at 455.00 ISK",
+              "Out per day: 2,412 Coolant at 10,800.00 ISK",
+              "Revenue 26.05M − inputs 17.75M − import tax 1.31M − export tax 2.96M − fees 1.09M = 2.94M per day",
+              "Hauling per reset: 22,000 m³ in · 5,428 m³ out",
+              "Working capital: 53.26M ISK for one reset's inputs",
+              "Assumes 17% high-sec customs tax (10% owner + 7% NPC for Example Pilot One)."
+            ]
+          },
+          {
+            "key": "x:9832:13",
+            "typeId": 9832,
+            "name": "Coolant",
+            "tag": "Extract",
+            "detail": "Gas",
+            "main": "1.44M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "—"
+              },
+              {
+                "label": "Margin",
+                "value": "89.1%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "338 m³ out*"
+              },
+              {
+                "label": "Setup cost",
+                "value": "6.08M*"
+              }
+            ],
+            "lines": [
+              "4 Basic Industry Facilities, 2 Advanced Industry Facilities, 1 launchpad, 10 heads on 2 extractor units (5 Aqueous Liquids, 5 Ionic Solutions) · setup 6.08M ISK",
+              "Out per day: 150 Coolant at 10,800.00 ISK",
+              "Revenue 1.62M − export tax 0.11M − fees 0.07M = 1.44M per day",
+              "Hauling per reset: 338 m³ out",
+              "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)."
+            ]
+          },
+          {
+            "key": "x:9832:2017",
+            "typeId": 9832,
+            "name": "Coolant",
+            "tag": "Extract",
+            "detail": "Storm",
+            "main": "1.44M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "—"
+              },
+              {
+                "label": "Margin",
+                "value": "89.1%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "338 m³ out*"
+              },
+              {
+                "label": "Setup cost",
+                "value": "6.08M*"
+              }
+            ],
+            "lines": [
+              "4 Basic Industry Facilities, 2 Advanced Industry Facilities, 1 launchpad, 10 heads on 2 extractor units (5 Aqueous Liquids, 5 Ionic Solutions) · setup 6.08M ISK",
+              "Out per day: 150 Coolant at 10,800.00 ISK",
+              "Revenue 1.62M − export tax 0.11M − fees 0.07M = 1.44M per day",
+              "Hauling per reset: 338 m³ out",
+              "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)."
+            ]
+          },
+          {
+            "key": "x:2390:13",
+            "typeId": 2390,
+            "name": "Electrolytes",
+            "tag": "Extract",
+            "detail": "Gas",
+            "main": "1.09M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "—"
+              },
+              {
+                "label": "Margin",
+                "value": "85.9%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "1,778 m³ out*"
+              },
+              {
+                "label": "Setup cost",
+                "value": "5.58M*"
+              }
+            ],
+            "lines": [
+              "4 Basic Industry Facilities, 1 launchpad, 13 heads on 2 extractor units · setup 5.58M ISK",
+              "Out per day: 3,120 Electrolytes at 405.00 ISK",
+              "Revenue 1.26M − export tax 0.12M − fees 0.05M = 1.09M per day",
+              "Hauling per reset: 1,778 m³ out",
+              "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)."
+            ]
+          },
+          {
+            "key": "x:2390:2017",
+            "typeId": 2390,
+            "name": "Electrolytes",
+            "tag": "Extract",
+            "detail": "Storm",
+            "main": "1.09M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "—"
+              },
+              {
+                "label": "Margin",
+                "value": "85.9%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "1,778 m³ out*"
+              },
+              {
+                "label": "Setup cost",
+                "value": "5.58M*"
+              }
+            ],
+            "lines": [
+              "4 Basic Industry Facilities, 1 launchpad, 13 heads on 2 extractor units · setup 5.58M ISK",
+              "Out per day: 3,120 Electrolytes at 405.00 ISK",
+              "Revenue 1.26M − export tax 0.12M − fees 0.05M = 1.09M per day",
+              "Hauling per reset: 1,778 m³ out",
+              "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)."
+            ]
+          },
+          {
+            "key": "x:3645:2016",
+            "typeId": 3645,
+            "name": "Water",
+            "tag": "Extract",
+            "detail": "Barren",
+            "main": "1.06M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "—"
+              },
+              {
+                "label": "Margin",
+                "value": "85.7%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "1,778 m³ out*"
+              },
+              {
+                "label": "Setup cost",
+                "value": "5.58M*"
+              }
+            ],
+            "lines": [
+              "4 Basic Industry Facilities, 1 launchpad, 13 heads on 2 extractor units · setup 5.58M ISK",
+              "Out per day: 3,120 Water at 395.00 ISK",
+              "Revenue 1.23M − export tax 0.12M − fees 0.05M = 1.06M per day",
+              "Hauling per reset: 1,778 m³ out",
+              "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)."
+            ]
+          },
+          {
+            "key": "x:3645:13",
+            "typeId": 3645,
+            "name": "Water",
+            "tag": "Extract",
+            "detail": "Gas",
+            "main": "1.06M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "—"
+              },
+              {
+                "label": "Margin",
+                "value": "85.7%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "1,778 m³ out*"
+              },
+              {
+                "label": "Setup cost",
+                "value": "5.58M*"
+              }
+            ],
+            "lines": [
+              "4 Basic Industry Facilities, 1 launchpad, 13 heads on 2 extractor units · setup 5.58M ISK",
+              "Out per day: 3,120 Water at 395.00 ISK",
+              "Revenue 1.23M − export tax 0.12M − fees 0.05M = 1.06M per day",
+              "Hauling per reset: 1,778 m³ out",
+              "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)."
+            ]
+          },
+          {
+            "key": "x:3645:12",
+            "typeId": 3645,
+            "name": "Water",
+            "tag": "Extract",
+            "detail": "Ice",
+            "main": "1.06M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "—"
+              },
+              {
+                "label": "Margin",
+                "value": "85.7%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "1,778 m³ out*"
+              },
+              {
+                "label": "Setup cost",
+                "value": "5.58M*"
+              }
+            ],
+            "lines": [
+              "4 Basic Industry Facilities, 1 launchpad, 13 heads on 2 extractor units · setup 5.58M ISK",
+              "Out per day: 3,120 Water at 395.00 ISK",
+              "Revenue 1.23M − export tax 0.12M − fees 0.05M = 1.06M per day",
+              "Hauling per reset: 1,778 m³ out",
+              "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)."
+            ]
+          },
+          {
+            "key": "x:3645:2014",
+            "typeId": 3645,
+            "name": "Water",
+            "tag": "Extract",
+            "detail": "Oceanic",
+            "main": "1.06M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "—"
+              },
+              {
+                "label": "Margin",
+                "value": "85.7%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "1,778 m³ out*"
+              },
+              {
+                "label": "Setup cost",
+                "value": "5.58M*"
+              }
+            ],
+            "lines": [
+              "4 Basic Industry Facilities, 1 launchpad, 13 heads on 2 extractor units · setup 5.58M ISK",
+              "Out per day: 3,120 Water at 395.00 ISK",
+              "Revenue 1.23M − export tax 0.12M − fees 0.05M = 1.06M per day",
+              "Hauling per reset: 1,778 m³ out",
+              "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)."
+            ]
+          },
+          {
+            "key": "x:3645:2017",
+            "typeId": 3645,
+            "name": "Water",
+            "tag": "Extract",
+            "detail": "Storm",
+            "main": "1.06M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "—"
+              },
+              {
+                "label": "Margin",
+                "value": "85.7%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "1,778 m³ out*"
+              },
+              {
+                "label": "Setup cost",
+                "value": "5.58M*"
+              }
+            ],
+            "lines": [
+              "4 Basic Industry Facilities, 1 launchpad, 13 heads on 2 extractor units · setup 5.58M ISK",
+              "Out per day: 3,120 Water at 395.00 ISK",
+              "Revenue 1.23M − export tax 0.12M − fees 0.05M = 1.06M per day",
+              "Hauling per reset: 1,778 m³ out",
+              "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)."
+            ]
+          },
+          {
+            "key": "x:3645:11",
+            "typeId": 3645,
+            "name": "Water",
+            "tag": "Extract",
+            "detail": "Temperate",
+            "main": "1.06M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Stock needed",
+                "value": "—"
+              },
+              {
+                "label": "Margin",
+                "value": "85.7%"
+              },
+              {
+                "label": "Hauling per reset",
+                "value": "1,778 m³ out*"
+              },
+              {
+                "label": "Setup cost",
+                "value": "5.58M*"
+              }
+            ],
+            "lines": [
+              "4 Basic Industry Facilities, 1 launchpad, 13 heads on 2 extractor units · setup 5.58M ISK",
+              "Out per day: 3,120 Water at 395.00 ISK",
+              "Revenue 1.23M − export tax 0.12M − fees 0.05M = 1.06M per day",
+              "Hauling per reset: 1,778 m³ out",
+              "Assumes 10% low-sec customs tax and 1,500 per head per hour (3-day program)."
+            ]
+          }
+        ],
+        "notes": [
+          "* rests on the assumed extraction rate",
+          "Every profit rests on an assumed customs tax",
+          "1 setup left out: a price is missing"
+        ]
+      },
+      "chains": {
+        "empty": null,
+        "top": 10,
+        "rows": [
+          {
+            "key": "9832",
+            "typeId": 9832,
+            "name": "Coolant",
+            "tag": null,
+            "detail": null,
+            "main": "1.43M*",
+            "loss": false,
+            "figures": [
+              {
+                "label": "Planets",
+                "value": "13.4*"
+              },
+              {
+                "label": "Profit per day",
+                "value": "19.15M*"
+              }
+            ],
+            "lines": [
+              "1.0 planets making Coolant in a high-sec factory · 2,412 per day",
+              "6.2 planets extracting Electrolytes on Gas · 19,298 per day",
+              "6.2 planets extracting Water on Barren · 19,298 per day",
+              "Out per day: 2,412 Coolant at 10,800.00 ISK",
+              "Revenue 26.05M − customs 5.81M − fees 1.09M = 19.15M per day",
+              "19.15M over 13.4 planets = 1.43M per planet per day",
+              "Assumes 10% low-sec customs tax, 1,500 per head per hour (3-day program) and 17% high-sec customs tax (10% owner + 7% NPC for Example Pilot One)."
+            ]
+          }
+        ],
+        "notes": [
+          "* rests on the assumed extraction rate",
+          "Every profit rests on an assumed customs tax"
+        ]
+      },
+      "where": {
+        "empty": null,
+        "top": 10,
+        "rows": [
+          {
+            "id": 30002813,
+            "name": "Tama",
+            "sec": "0.3",
+            "secClass": "sec-low",
+            "jumps": 2,
+            "lowsecJumps": 1,
+            "planets": "Barren 1 · Gas 1",
+            "score": "2.06M*",
+            "inUse": true
+          }
+        ],
+        "notes": [
+          "* rests on an assumed extraction rate or customs tax",
+          "In use: Tama, the top score, until you tick one"
+        ]
+      },
+      "plan": {
+        "totals": [
+          {
+            "label": "Profit per day",
+            "value": "2.06M*"
+          },
+          {
+            "label": "Profit per month",
+            "value": "61.8M*"
+          },
+          {
+            "label": "Setup cost, once",
+            "value": "11.09M"
+          },
+          {
+            "label": "Hauling per reset",
+            "value": "0 m³ in · 3,429 m³ out"
+          },
+          {
+            "label": "Working capital",
+            "value": "0"
+          }
+        ],
+        "coloniesNow": [
+          {
+            "from": null,
+            "text": "Your colonies now make about 868.8k a day, before customs tax and fees."
+          },
+          {
+            "from": "2026-03-10T09:00:00.000Z",
+            "text": "Your colonies now make about 1.1M a day, before customs tax and fees."
+          },
+          {
+            "from": "2026-03-12T08:00:00.000Z",
+            "text": "Your colonies now make about 1.25M a day, before customs tax and fees."
+          },
+          {
+            "from": "2026-03-13T09:00:00.000Z",
+            "text": "Your colonies now make about 1.02M a day, before customs tax and fees."
+          },
+          {
+            "from": "2026-03-15T08:00:00.000Z",
+            "text": "Your colonies now make about 868.8k a day, before customs tax and fees."
+          }
+        ],
+        "warnings": [
+          "Extraction ran out of planets while 3 slots were still free. Add a system under Where.",
+          "3 slots are empty: the market share cap, or an empty order book, keeps out what else would make a profit.",
+          "1 planet rests on an assumed customs tax.",
+          "The plan stops buying at 5% of what is on the market per reset: Electrolytes.",
+          "1 setup or chain left out: a price is missing."
+        ],
+        "characters": [
+          {
+            "id": 9000001,
+            "name": "Example Pilot One",
+            "used": "2 of 5 planets used",
+            "slots": [
+              {
+                "key": "9000001:x:3645:13:40178001:1",
+                "typeId": 3645,
+                "name": "Water",
+                "tag": "Extract",
+                "detail": "Tama II",
+                "main": "1.62M*",
+                "loss": false,
+                "figures": [
+                  {
+                    "label": "Hauling per reset",
+                    "value": "2,736 m³ out"
+                  }
+                ],
+                "lines": [
+                  "5 Basic Industry Facilities, 1 launchpad, 11 heads on 2 extractor units · setup 5.66M ISK",
+                  "Out per day: 4,800 Water at 395.00 ISK",
+                  "Revenue 1.9M − export tax 0.2M − fees 0.08M = 1.62M per day",
+                  "Hauling per reset: 2,736 m³ out",
+                  "Assumes 10% low-sec customs tax."
+                ]
+              },
+              {
+                "key": "9000001:x:3645:2016:40178000:1",
+                "typeId": 3645,
+                "name": "Water",
+                "tag": "Extract",
+                "detail": "Tama IV",
+                "main": "435.8k",
+                "loss": false,
+                "figures": [
+                  {
+                    "label": "Hauling per reset",
+                    "value": "693 m³ out"
+                  }
+                ],
+                "lines": [
+                  "2 Basic Industry Facilities, 1 launchpad, 16 heads on 2 extractor units · setup 5.43M ISK",
+                  "Out per day: 1,216 Water at 395.00 ISK",
+                  "Revenue 480.2k − export tax 24.3k − fees 20.1k = 435.8k per day",
+                  "Hauling per reset: 693 m³ out"
+                ]
+              }
+            ],
+            "empty": 3
+          }
+        ],
+        "notes": [
+          "* rests on an assumed extraction rate or customs tax"
+        ]
+      }
+    }
+  },
+  "generatedAt": "2026-03-14T12:00:00.000Z"
+}

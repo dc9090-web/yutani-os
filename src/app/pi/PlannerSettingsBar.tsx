@@ -6,16 +6,10 @@ import { brokerFee, highsecRate, salesTax } from "../../lib/pi/planner/fees.js";
 import { LINK_RESERVE, RATE_REFERENCE_DAYS, TAX_BASE } from "../../lib/pi/planner/rules.js";
 import { parseSettings, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { ownerOf, sellerOf } from "../../lib/pi/planner/view.js";
+import { INPUTS_OPTIONS, lowestFeesText, SELLING_OPTIONS, type Option } from "../../lib/pi/planner/words.js";
 import type { PiPlanetType, PlannerCharacter } from "../../lib/pi/types.js";
 import { grouped } from "../../lib/view/format.js";
 
-interface Option<T> { id: T; label: string }
-const SELLING: Option<PlannerSettings["selling"]>[] = [
-  { id: "instant", label: "Instant" }, { id: "orders", label: "Orders" },
-];
-const INPUTS: Option<PlannerSettings["inputs"]>[] = [
-  { id: "bought", label: "Bought in Jita" }, { id: "own", label: "Own extraction only" },
-];
 
 /** One of a few choices, as a segmented control. */
 function ChoiceField<T extends string>({ label, name, options, value, onChange }: {
@@ -172,18 +166,18 @@ export function PlannerSettingsBar({ settings, characters, planetTypes, selected
       <Fragment key={resets}>
         <div className="pi-fields">
           <NumberField {...field} name="resetDays" label="Reset every" unit="days" />
-          <ChoiceField label="Selling" name="pi-selling" options={SELLING} value={settings.selling} onChange={(selling) => onChange({ ...settings, selling })} />
+          <ChoiceField label="Selling" name="pi-selling" options={SELLING_OPTIONS} value={settings.selling} onChange={(selling) => onChange({ ...settings, selling })} />
           <div className="pi-field">
             <label htmlFor={sellerId} className="yo-label">Seller</label>
             <select
               id={sellerId} className="yo-input" value={selected.some((c) => c.id === settings.sellerId) ? String(settings.sellerId) : ""}
               onChange={(e) => onChange({ ...settings, sellerId: e.target.value === "" ? null : Number(e.target.value) })}
             >
-              <option value="">{cheapest === null ? "Lowest fees" : `Lowest fees (${cheapest.name})`}</option>
+              <option value="">{lowestFeesText(cheapest?.name ?? null)}</option>
               {selected.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <ChoiceField label="Factory inputs" name="pi-inputs" options={INPUTS} value={settings.inputs} onChange={(inputs) => onChange({ ...settings, inputs })} />
+          <ChoiceField label="Factory inputs" name="pi-inputs" options={INPUTS_OPTIONS} value={settings.inputs} onChange={(inputs) => onChange({ ...settings, inputs })} />
           <div className="pi-field">
             <label htmlFor={factoryPlanetsId} className="yo-label">Factory planets</label>
             <select

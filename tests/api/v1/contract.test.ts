@@ -40,7 +40,7 @@ describe("api-fixtures/v1", () => {
 
   it("covers the routes the app needs an example of", () => {
     const files = [...built.keys()];
-    for (const wanted of ["sync.json", "me.json", "characters.json", "overview.json", "training-overview.json", "pi/market.json", "pi/colonies.json"]) expect(files).toContain(wanted);
+    for (const wanted of ["sync.json", "me.json", "characters.json", "overview.json", "training-overview.json", "pi/market.json", "pi/planner.json", "pi/colonies.json"]) expect(files).toContain(wanted);
     for (const tail of ["skills", "training", "clones", "assets", "wallet", "wallet-journal", "wallet-transactions", "ships"]) {
       expect(files).toContain(`characters/9000001/${tail}.json`);
     }

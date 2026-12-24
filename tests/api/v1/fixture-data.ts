@@ -3,7 +3,7 @@ import { resetDb, resetSde } from "../../db/helpers.js";
 import { resetDogmaCache } from "../../../src/lib/dogma/sde-loader.js";
 import { loadSync, resetSyncCache } from "../../../src/lib/api/v1/sync.js";
 import {
-  assetsResource, charactersResource, clonesResource, meResource, piColoniesResource, piMarketResource, serverResource, overviewResource, shipDetailResource, shipsResource,
+  assetsResource, charactersResource, clonesResource, meResource, piColoniesResource, piMarketResource, piPlannerResource, serverResource, overviewResource, shipDetailResource, shipsResource,
   skillsResource, trainingOverviewResource, trainingResource, walletRowsResource, walletSummaryResource, type ShipDetailKind,
 } from "../../../src/lib/api/v1/resources.js";
 import type { Resource } from "../../../src/lib/api/v1/respond.js";
@@ -216,7 +216,7 @@ export function fixtureFile(path: string): string {
 
 function resourceFor(path: string): Resource {
   const who = { email: FIXTURE_EMAIL };
-  const globals = [meResource(who), serverResource(), charactersResource(), overviewResource(), trainingOverviewResource(), piMarketResource(), piColoniesResource()];
+  const globals = [meResource(who), serverResource(), charactersResource(), overviewResource(), trainingOverviewResource(), piMarketResource(), piPlannerResource(), piColoniesResource()];
   const found = globals.find((r) => r.path === path);
   if (found !== undefined) return found;
   const match = /^\/api\/v1\/characters\/(\d+)\/(.+)$/.exec(path);

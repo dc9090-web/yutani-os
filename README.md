@@ -211,6 +211,7 @@ Building, signing, the one-off Android client in Google Cloud and installing are
 | `POST /api/v1/auth/google`, `DELETE /api/v1/auth/session` | Sign a phone in with `{ idToken, deviceName }`; sign it out. |
 | `GET /api/v1/sync` | Every resource a phone should hold, with its current ETag. |
 | `GET /api/v1/me`, `/server`, `/characters`, `/overview`, `/training-overview` | The account, Tranquility's player count, the character switcher, the Overview, Skills › Overview. |
+| `GET /api/v1/pi/market`, `/pi/planner`, `/pi/colonies` | PI › Market, the plan for the planner settings saved on the site, and PI › Colonies. |
 | `GET /api/v1/characters/{id}/skills`, `/training`, `/clones`, `/assets`, `/ships` | One character's screens. |
 | `GET /api/v1/characters/{id}/wallet` | The balance; with `?kind=journal\|transactions&offset=&limit=` (at most 500) a slice of that list. |
 | `GET /api/v1/characters/{id}/ships/asset/{itemId}`, `/ships/fit/{fittingId}` | A fit sheet, with the per-drone numbers the drone selector sums. |

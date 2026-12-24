@@ -3,7 +3,7 @@ import { listCharacters } from "../../db/characters.js";
 import { loadFitData, type FitData } from "../../ships/load.js";
 import type { ShipsData } from "../../pages/ships.js";
 import {
-  assetsResource, charactersResource, clonesResource, meResource, overviewResource, piColoniesResource, piMarketResource, serverResource,
+  assetsResource, charactersResource, clonesResource, meResource, overviewResource, piColoniesResource, piMarketResource, piPlannerResource, serverResource,
   shipDetailResource, shipsResource, skillsResource, trainingOverviewResource, trainingResource, walletRowsResource, walletSummaryResource, type ShipDetailKind,
 } from "./resources.js";
 import { API_VERSION, ETAG_NOW, etagOf, type Resource } from "./respond.js";
@@ -66,6 +66,7 @@ async function build(): Promise<SyncEntry[]> {
   await add(overviewResource(), stamps.ofAll("skills", "wallet", "location"));
   await add(trainingOverviewResource(), stamps.ofAll("skills", "location"));
   await add(piMarketResource(), stamps.pi.market);
+  await add(piPlannerResource(), stamps.pi.planner);
   await add(piColoniesResource(), stamps.pi.colonies);
 
   // One character at a time: a cold start runs the fitting engine for every ship, and doing that

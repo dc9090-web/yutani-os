@@ -26,6 +26,10 @@
         "etag": "\"JUZswCh3CzgyiDklnB6znBIj_RXrD4ay\""
       },
       {
+        "path": "/api/v1/pi/planner",
+        "etag": "\"SUaKikCRrXznnuH0CbWBGB5bUa5TMuGA\""
+      },
+      {
         "path": "/api/v1/pi/colonies",
         "etag": "\"u1F5D5kI19grlW5xg9Wg2r4njP5o_e9a\""
       },

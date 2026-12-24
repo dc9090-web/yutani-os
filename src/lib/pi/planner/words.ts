@@ -14,6 +14,24 @@ import { DEFAULT_MIN_LEVEL } from "./view.js";
 
 const DASH = "—";
 
+export interface Option<T> { id: T; label: string }
+export const SELLING_OPTIONS: Option<PlannerSettings["selling"]>[] = [
+  { id: "instant", label: "Instant" }, { id: "orders", label: "Orders" },
+];
+export const INPUTS_OPTIONS: Option<PlannerSettings["inputs"]>[] = [
+  { id: "bought", label: "Bought in Jita" }, { id: "own", label: "Own extraction only" },
+];
+
+/** The seller's choice that names nobody, with whom it comes to. */
+export function lowestFeesText(name: string | null): string {
+  return name === null ? "Lowest fees" : `Lowest fees (${name})`;
+}
+
+/** "2 of 6 planets used", beside a character's name in the plan. */
+export function planetsUsedText(used: number, planets: number): string {
+  return `${used} of ${planets} planet${planets === 1 ? "" : "s"} used`;
+}
+
 export const KIND_LABEL: Readonly<Record<SetupKind, string>> = { extract: "Extract", factory: "Factory" };
 
 export function nameOf(index: ProductIndex, typeId: number): string {

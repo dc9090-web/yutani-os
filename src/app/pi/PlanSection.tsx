@@ -7,7 +7,7 @@ import type { Plan, PlanSlot, PlanWarning } from "../../lib/pi/planner/plan.js";
 import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { slotsWithKeys } from "../../lib/pi/planner/view.js";
 import {
-  coloniesText, haulText, isAssumed, KIND_LABEL, nameOf, placeOf, planNotes, planTotals, planWarningLines, slotHaul, warningText,
+  coloniesText, haulText, isAssumed, KIND_LABEL, nameOf, placeOf, planetsUsedText, planNotes, planTotals, planWarningLines, slotHaul, warningText,
 } from "../../lib/pi/planner/words.js";
 import type { PiMarketData, PiSystem } from "../../lib/pi/types.js";
 import { TemplateCell } from "./CopyTemplate.js";
@@ -95,7 +95,7 @@ export function PlanSection({ plan, coloniesPerDay, settings, market, index, sys
             <div key={character.id} className="pi-plan-character">
               <div className="yo-card-head">
                 <h3 id={`pi-plan-${character.id}`} className="yo-card-title">{character.name}</h3>
-                <span className="yo-card-meta">{`${slots.length} of ${character.planets} planet${character.planets === 1 ? "" : "s"} used`}</span>
+                <span className="yo-card-meta">{planetsUsedText(slots.length, character.planets)}</span>
               </div>
               <table role="table" className="pi-table is-plan" aria-labelledby={`pi-plan-${character.id}`}>
                 <thead role="rowgroup">

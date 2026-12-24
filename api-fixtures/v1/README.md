@@ -25,7 +25,7 @@ The ids are below the range EVE gives real players.
 **On this page:** [rules for every route](#rules-for-every-route), including the
 [clock-derived fields](#clock-derived-fields) a client must recompute, then one section per route in
 the order a phone fetches them: sync, sign-in, me, server, characters, overview, training overview, the
-PI market and colonies, then each character's skills, training, clones, assets, wallet, ships and ship detail.
+PI market, planner and colonies, then each character's skills, training, clones, assets, wallet, ships and ship detail.
 
 ## Rules for every route
 
@@ -101,7 +101,7 @@ what is no longer listed. Paths are complete — use them as they are.
 interface SyncData { resources: { path: string; etag: string }[] }
 ```
 
-Listed: `me`, `server`, `characters`, `overview`, `training-overview`, `pi/market`, `pi/colonies`, and per character `skills`,
+Listed: `me`, `server`, `characters`, `overview`, `training-overview`, `pi/market`, `pi/planner`, `pi/colonies`, and per character `skills`,
 `training`, `clones`, `assets`, `wallet` (the balance), `wallet?kind=journal&offset=0&limit=500`,
 `wallet?kind=transactions&offset=0&limit=500`, `ships`, and one `ships/asset/{itemId}` or
 `ships/fit/{fittingId}` per card on the Ships screen.
@@ -272,6 +272,52 @@ interface PiMarketProduct {
   facts: PiFact[];                            // On market; Made from or Found on; Used in; Volume
 }
 ```
+
+## `GET /api/v1/pi/planner` — `pi/planner.json`
+
+PI › Planner: the plan for the settings saved on the site, computed there. The app only reads it; the
+settings are changed on the site. No clock. Every figure is already worded, and `*` marks one that
+rests on an assumption.
+
+```ts
+interface PiPlannerView {
+  settings: PiFact[];    // Reset every, Selling, Seller, Factory inputs, Search within, Characters ("—" for none)
+  empty: string | null;  // why there is nothing to show (no game data, or nobody selected); `body` is then null
+  body: { make: PiSection; chains: PiSection; where: PiWhere; plan: PiPlan } | null;
+}
+// A ranked list, best first. `top`: how many the site shows before "Show all".
+interface PiSection { empty: string | null; top: number; rows: PiRow[]; notes: string[] }
+interface PiRow {
+  key: string;            // unique in its list; in the plan, across all characters
+  typeId: number; name: string;
+  tag: string | null;     // "Extract" | "Factory"; null for a chain
+  detail: string | null;  // make: where it comes from; a slot: where it is; null for a chain
+  main: string;           // ISK a day, "4.93M" or "1.33M*"; per planet for a chain
+  loss: boolean;
+  figures: PiFact[];      // make: Stock needed, Margin, Hauling per reset, Setup cost.
+                          // chains: Planets, Profit per day. A slot: Hauling per reset
+  lines: string[];        // the site's panel; the assumptions sentence, if any, is last
+}
+interface PiWhere { empty: string | null; top: number; rows: PiSystemRow[]; notes: string[] }
+interface PiSystemRow {
+  id: number; name: string; sec: string; secClass: "sec-high" | "sec-low" | "sec-null";
+  jumps: number; lowsecJumps: number;
+  planets: string;        // "Barren 3 · Gas 1", or "—"
+  score: string;          // "4.1M*" or "—"
+  inUse: boolean;         // the plan extracts here
+}
+interface PiPlan {
+  totals: PiFact[];       // Profit per day, Profit per month, Setup cost, once, Hauling per reset, Working capital
+  coloniesNow: { from: string | null; text: string }[];
+                          // what the colonies make, by phase. Empty without colonies
+  warnings: string[];
+  characters: { id: number; name: string; used: string; slots: PiRow[]; empty: number }[];
+                          // used: "2 of 5 planets used"; empty: slots with nothing to run
+  notes: string[];
+}
+```
+
+⏱ In `coloniesNow` use the last phase whose `from` is null or has passed.
 
 ## `GET /api/v1/pi/colonies` — `pi/colonies.json`
 
