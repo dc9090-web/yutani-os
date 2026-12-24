@@ -38,6 +38,22 @@ class FormatTest {
         assertEquals("2 days ago", relativeTime(now - 2 * d, now))
     }
 
+    /** `spanText` and `whenText` in the site's `lib/pi/colonies/words.ts`. */
+    @Test fun spanTextMatchesTheSite() {
+        assertEquals("12 m", spanText(12 * m))
+        assertEquals("3 h", spanText(3 * h + 59 * m))
+        assertEquals("1 d", spanText(d))
+        assertEquals("1 d 4 h", spanText(d + 4 * h))
+        assertEquals("0 m", spanText(-5 * h))
+    }
+
+    @Test fun whenTextPicksTheVerbByTheMoment() {
+        val now = 1_000_000_000_000L
+        assertEquals("ran out 2 h ago", whenText("ran out", "run out", now - 2 * h, now))
+        assertEquals("run out in 6 h", whenText("ran out", "run out", now + 6 * h, now))
+        assertEquals("ended 0 m ago", whenText("ended", "ends", now, now))
+    }
+
     @Test fun progressUsesSpBoundsWhenPresent() {
         // 93% of the level was trained before this stint began; half way through the stint.
         assertEquals(0.965, queueProgress(0, 1000, 0, 1000, 930, 500), 1e-9)

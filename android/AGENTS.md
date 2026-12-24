@@ -34,7 +34,7 @@ export JAVA_HOME=~/tools/jdk-21 ANDROID_HOME=~/Android/Sdk
 - Read a resource in the screen's own body (`val state = resource(…).value`), never only inside the
   `Screen { … }` list builder: a read made there could miss the moment the copy arrived and leave the
   screen blank.
-- The six sections sit in a `HorizontalPager` (`App.kt`), so a swipe flips between them. Anything that
+- The seven sections sit in a `HorizontalPager` (`App.kt`), so a swipe flips between them. Anything that
   scrolls sideways inside a screen competes with that gesture; avoid it.
 - The app computes nothing the site computes. It shows the strings the API sends. The exceptions:
   anything that depends on the current time (recomputed from the raw times beside it, see

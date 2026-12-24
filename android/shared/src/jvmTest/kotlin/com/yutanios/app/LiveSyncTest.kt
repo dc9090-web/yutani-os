@@ -56,6 +56,7 @@ class LiveSyncTest {
 private suspend fun drawEverything(app: AppContainer) {
     val characters = app.repo.load(Paths.CHARACTERS, CharacterList.serializer())!!.data.characters
     Shots.shot("live-overview", Section.Overview, live = app) { OverviewScreen() }
+    Shots.shot("live-pi-colonies", Section.PI, live = app) { PiScreen() }
     for (tab in 0..2) Shots.shot("live-skills-$tab", Section.Skills, live = app) { SkillsScreen(characters.first().id, initialTab = tab) }
     characters.forEachIndexed { i, c ->
         for (tab in 1..2) Shots.shot("live-$i-skills-$tab", Section.Skills, live = app) { SkillsScreen(c.id, initialTab = tab) }
@@ -76,6 +77,9 @@ private fun serializerFor(path: String): KSerializer<out Any> = when {
     path == Paths.SERVER -> Server.serializer()
     path == Paths.OVERVIEW -> Overview.serializer()
     path == Paths.TRAINING_OVERVIEW -> TrainingOverview.serializer()
+    path == Paths.PI_MARKET -> PiMarket.serializer()
+    path == Paths.PI_PLANNER -> PiPlanner.serializer()
+    path == Paths.PI_COLONIES -> PiColonies.serializer()
     path.endsWith("/skills") -> SkillsData.serializer()
     path.endsWith("/training") -> TrainingData.serializer()
     path.endsWith("/clones") -> Clones.serializer()

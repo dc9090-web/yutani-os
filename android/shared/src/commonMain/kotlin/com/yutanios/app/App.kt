@@ -41,6 +41,7 @@ import com.yutanios.app.resources.wordmark
 import com.yutanios.app.screens.AssetsScreen
 import com.yutanios.app.screens.ClonesScreen
 import com.yutanios.app.screens.OverviewScreen
+import com.yutanios.app.screens.PiScreen
 import com.yutanios.app.screens.ShipDetailScreen
 import com.yutanios.app.screens.ShipsScreen
 import com.yutanios.app.screens.SkillsScreen
@@ -123,7 +124,7 @@ private fun Shell() {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val onShip = entry?.destination?.route?.startsWith("ship/") == true
-    // The six sections sit side by side in a pager, so a swipe left or right flips between them
+    // The seven sections sit side by side in a pager, so a swipe left or right flips between them
     // and the strip above follows. A ship's detail opens over the pager and is left with Back.
     val pager = rememberPagerState { Section.entries.size }
     val scope = rememberCoroutineScope()
@@ -143,6 +144,7 @@ private fun Shell() {
                         Section.Clones -> PerCharacter("Clones", active?.id) { ClonesScreen(it) }
                         Section.Assets -> PerCharacter("Assets", active?.id) { AssetsScreen(it) }
                         Section.Wallet -> PerCharacter("Wallet", active?.id) { WalletScreen(it) }
+                        Section.PI -> PiScreen()
                         Section.Ships -> PerCharacter("Ships", active?.id) { id ->
                             ShipsScreen(
                                 id,

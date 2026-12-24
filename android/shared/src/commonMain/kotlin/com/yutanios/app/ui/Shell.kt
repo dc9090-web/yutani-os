@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.painterResource
 
 enum class Section(val route: String, val title: String) {
     Overview("overview", "Overview"), Skills("skills", "Skills"), Clones("clones", "Clones"),
-    Ships("ships", "Ships"), Assets("assets", "Assets"), Wallet("wallet", "Wallet"),
+    Ships("ships", "Ships"), Assets("assets", "Assets"), Wallet("wallet", "Wallet"), PI("pi", "PI"),
 }
 
 /** The characters on the phone and which one the per-character screens show. */
@@ -103,7 +103,7 @@ fun Header(modifier: Modifier = Modifier) {
     }
 }
 
-/** The 44dp second row: the six sections, scrolling sideways, the current one underlined in amber. */
+/** The 44dp second row: the seven sections, scrolling sideways, the current one underlined in amber. */
 @Composable
 fun NavStrip(current: Section?, onSelect: (Section) -> Unit, modifier: Modifier = Modifier) {
     val scroll = rememberScrollState()

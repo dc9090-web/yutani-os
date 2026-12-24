@@ -7,7 +7,7 @@ import kotlin.time.Instant
  * The one piece of the site's view logic the app carries: anything worked out against "now".
  * The copy on the phone can be hours old, so countdowns, progress and "x ago" are recomputed here
  * from the raw times the API sends. Each function mirrors its namesake in the site's
- * `src/lib/view/format.ts` case for case; the tests are the site's cases.
+ * `src/lib/view/format.ts` (or the file it names) case for case; the tests are the site's cases.
  */
 
 private const val MINUTE = 60_000L
@@ -72,6 +72,18 @@ fun queueProgress(start: Long?, finish: Long?, levelStartSp: Long?, levelEndSp: 
     val sp = trainingStartSp + stint * (levelEndSp - trainingStartSp)
     return ((sp - levelStartSp) / (levelEndSp - levelStartSp)).coerceIn(0.0, 1.0)
 }
+
+/** "3 h", "1 d 4 h", "12 m"; never negative. `spanText` in the site's `lib/pi/colonies/words.ts`. */
+fun spanText(ms: Long): String {
+    if (ms < HOUR) return "${(ms / MINUTE).coerceAtLeast(0)} m"
+    if (ms < DAY) return "${ms / HOUR} h"
+    val hours = (ms % DAY) / HOUR
+    return "${ms / DAY} d" + if (hours == 0L) "" else " $hours h"
+}
+
+/** "ran out 2 h ago" | "run out in 6 h", with the verb forms given. */
+fun whenText(past: String, future: String, at: Long, now: Long): String =
+    if (at <= now) "$past ${spanText(now - at)} ago" else "$future in ${spanText(at - now)}"
 
 private val ROMAN = listOf("", "I", "II", "III", "IV", "V")
 fun roman(level: Int): String = ROMAN.getOrNull(level) ?: level.toString()
