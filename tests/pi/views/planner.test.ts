@@ -115,6 +115,17 @@ describe("the planner view", () => {
     expect(plan.characters.flatMap((c) => c.slots).some((s) => s.tag === "Factory")).toBe(true);
   });
 
+  it("says what each list's figure is", () => {
+    for (const { make, chains, where, plan } of [view({ systems: map }).body!, view({ market: marketData(PRODUCTS) }).body!]) {
+      expect([make.caption, chains.caption, where.caption, plan.caption]).toEqual([
+        "ISK a day for one planet, after taxes and fees",
+        "ISK a day per planet, nothing bought, after taxes and fees",
+        "Score per day, on one character's best 5 planets",
+        "ISK a day per planet, after taxes and fees",
+      ]);
+    }
+  });
+
   it("holds up without any price", () => {
     const { make, chains } = view({ market: marketData(PRODUCTS) }).body!;
     expect(make.empty).toBe("No setup can be ranked.");

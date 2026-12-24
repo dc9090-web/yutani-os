@@ -47,4 +47,4 @@ fun needOf(phase: PiColonyPhase, now: Long): PiNeed {
 /** Soonest first, idle last, then by character and planet name. */
 fun coloniesByNeed(colonies: List<PiColony>, now: Long): List<PiColonyNow> = colonies
     .map { colony -> (colony.phases.at(now) ?: PiColonyPhase()).let { PiColonyNow(colony, it, needOf(it, now)) } }
-    .sortedWith(compareBy<PiColonyNow>({ it.need.atMs ?: Long.MAX_VALUE }, { it.colony.characterName }, { it.colony.planetName }))
+    .sortedWith(compareBy<PiColonyNow>({ it.need.atMs ?: Long.MAX_VALUE }, { it.colony.characterName.lowercase() }, { it.colony.planetName.lowercase() }))

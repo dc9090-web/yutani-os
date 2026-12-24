@@ -49,6 +49,13 @@ class PiContractTest {
     @Test fun planner() {
         val body = planner.body!!
         assertTrue(body.make.rows.isNotEmpty() && body.chains.rows.isNotEmpty())
+        assertEquals(
+            listOf(
+                "ISK a day for one planet, after taxes and fees", "ISK a day per planet, nothing bought, after taxes and fees",
+                "Score per day, on one character's best 5 planets", "ISK a day per planet, after taxes and fees",
+            ),
+            listOf(body.make.caption, body.chains.caption, body.where.caption, body.plan.caption),
+        )
         assertNull(body.chains.rows.first().detail)
         assertTrue(body.where.rows.single { it.name == "Tama" }.inUse)
         assertEquals(listOf("Example Pilot One"), body.plan.characters.map { it.name })

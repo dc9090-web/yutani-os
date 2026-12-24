@@ -51,6 +51,12 @@ class PiClockTest {
         assertEquals(listOf("Later I", "Later II", "Idle"), coloniesByNeed(colonies, end - h).map { it.colony.planetName })
     }
 
+    @Test fun aTieIsBrokenByNameWhateverItsCase() {
+        fun colony(character: String, planet: String) = PiColony(characterName = character, planetName = planet, phases = listOf(phase))
+        val colonies = listOf(colony("Bob", "A"), colony("anna", "b"), colony("anna", "C"))
+        assertEquals(listOf("b", "C", "A"), coloniesByNeed(colonies, end - h).map { it.colony.planetName })
+    }
+
     @Test fun thePhaseInForceIsTheLastThatHasStarted() {
         val totals = listOf(PiTotal(null, "1"), PiTotal("2026-03-15T08:00:00.000Z", "2"))
         assertEquals("1", totals.at(end - 1)!!.isk)

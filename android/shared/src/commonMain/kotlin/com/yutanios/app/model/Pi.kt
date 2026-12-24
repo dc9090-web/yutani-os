@@ -21,20 +21,20 @@ import kotlinx.serialization.Serializable
 /** `GET /api/v1/pi/planner`. */
 @Serializable data class PiPlanner(val settings: List<PiFact> = emptyList(), val empty: String? = null, val body: PiPlannerBody? = null)
 @Serializable data class PiPlannerBody(val make: PiRows = PiRows(), val chains: PiRows = PiRows(), val where: PiWhere = PiWhere(), val plan: PiPlan = PiPlan())
-@Serializable data class PiRows(val empty: String? = null, val top: Int = 0, val rows: List<PiRow> = emptyList(), val notes: List<String> = emptyList())
+@Serializable data class PiRows(val caption: String = "", val empty: String? = null, val top: Int = 0, val rows: List<PiRow> = emptyList(), val notes: List<String> = emptyList())
 
 /** `key` is unique in its own list only: `make` and `chains` can hold the same one. */
 @Serializable data class PiRow(
     val key: String = "", val typeId: Long = 0, val name: String = "", val tag: String? = null, val detail: String? = null,
     val main: String = "", val loss: Boolean = false, val figures: List<PiFact> = emptyList(), val lines: List<String> = emptyList(),
 )
-@Serializable data class PiWhere(val empty: String? = null, val top: Int = 0, val rows: List<PiSystemRow> = emptyList(), val notes: List<String> = emptyList())
+@Serializable data class PiWhere(val caption: String = "", val empty: String? = null, val top: Int = 0, val rows: List<PiSystemRow> = emptyList(), val notes: List<String> = emptyList())
 @Serializable data class PiSystemRow(
     val id: Long = 0, val name: String = "", val sec: String = "", val secClass: String = "", val jumps: Int = 0,
     val lowsecJumps: Int = 0, val planets: String = "", val score: String = "", val inUse: Boolean = false,
 )
 @Serializable data class PiPlan(
-    val totals: List<PiFact> = emptyList(), val coloniesNow: List<PiColoniesNow> = emptyList(), val warnings: List<String> = emptyList(),
+    val caption: String = "", val totals: List<PiFact> = emptyList(), val coloniesNow: List<PiColoniesNow> = emptyList(), val warnings: List<String> = emptyList(),
     val characters: List<PiPlanCharacter> = emptyList(), val notes: List<String> = emptyList(),
 )
 @Serializable data class PiColoniesNow(override val from: String? = null, val text: String = "") : PiPhase

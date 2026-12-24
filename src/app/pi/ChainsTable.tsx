@@ -2,10 +2,9 @@
 import type { Ref } from "react";
 import type { ChainResult } from "../../lib/pi/planner/chains.js";
 import type { ProductIndex } from "../../lib/pi/planner/fit.js";
-import { CHAINS_EMPTY, nameOf } from "../../lib/pi/planner/words.js";
+import { CHAINS_EMPTY, nameOf, TOP } from "../../lib/pi/planner/words.js";
 import { EmptyRanking, Money, ProductCell, RankingFoot, RankingRow, RateMark, useRanking, type Figures } from "./Ranking.js";
 
-const TOP = 10;
 const FIGURES: Figures<ChainResult> = {
   planets: (r) => r.planets,
   profit: (r) => r.profit,
@@ -21,7 +20,7 @@ export function ChainsTable({ chains, skippedForPrice, index, selectedId, opener
   opener: Ref<HTMLButtonElement>;
   onSelect: (productId: number) => void;
 }) {
-  const { shown, header, showAll } = useRanking(chains, FIGURES, "perPlanet", TOP);
+  const { shown, header, showAll } = useRanking(chains, FIGURES, "perPlanet", TOP.chains);
 
   return (
     <section className="yo-card pi-ranking">

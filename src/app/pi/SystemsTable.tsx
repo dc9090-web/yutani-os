@@ -3,14 +3,13 @@ import { piMoney, planetLabel } from "../../lib/pi/format.js";
 import type { ProductIndex } from "../../lib/pi/planner/fit.js";
 import { MAX_SYSTEMS, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { SCORE_PLANETS, type SystemScore } from "../../lib/pi/planner/systems.js";
-import { ASSUMED_NOTE, inUseText, nameOf, noneInRangeText, planetCounts } from "../../lib/pi/planner/words.js";
+import { ASSUMED_NOTE, inUseText, nameOf, noneInRangeText, planetCounts, TOP } from "../../lib/pi/planner/words.js";
 import type { PiPlanetType, PiSystem } from "../../lib/pi/types.js";
 import { secClass, secText } from "../../lib/view/format.js";
 import { Mark, RankingRow, useRanking, type Figures } from "./Ranking.js";
 import type { FailedSave } from "./use-observations.js";
 
 const DASH = "—";
-const TOP = 10;
 const FIGURES: Figures<SystemScore> = {
   security: ({ system }) => system.security,
   jumps: ({ system }) => system.jumps,
@@ -53,7 +52,7 @@ export function SystemsTable({ systems, scored, chosen, settings, index, planetT
   onSelect: (id: number) => void;
   onToggle: (id: number) => void;
 }) {
-  const { shown, header, showAll } = useRanking(scored, FIGURES, "score", TOP);
+  const { shown, header, showAll } = useRanking(scored, FIGURES, "score", TOP.where);
   const isTicked = ({ system }: SystemScore) => settings.systemIds.includes(system.id);
   const byDefault = !chosen.some(isTicked);
   const full = !byDefault && chosen.length >= MAX_SYSTEMS;

@@ -29,6 +29,7 @@
     "empty": null,
     "body": {
       "make": {
+        "caption": "ISK a day for one planet, after taxes and fees",
         "empty": null,
         "top": 15,
         "rows": [
@@ -416,6 +417,7 @@
         ]
       },
       "chains": {
+        "caption": "ISK a day per planet, nothing bought, after taxes and fees",
         "empty": null,
         "top": 10,
         "rows": [
@@ -454,6 +456,7 @@
         ]
       },
       "where": {
+        "caption": "Score per day, on one character's best 5 planets",
         "empty": null,
         "top": 10,
         "rows": [
@@ -475,6 +478,7 @@
         ]
       },
       "plan": {
+        "caption": "ISK a day per planet, after taxes and fees",
         "totals": [
           {
             "label": "Profit per day",

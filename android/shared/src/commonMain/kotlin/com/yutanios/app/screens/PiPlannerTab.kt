@@ -49,27 +49,33 @@ internal fun LazyListScope.piPlanner(
     data.empty?.let { item(key = "planner-empty") { Card(Modifier.padding(top = 16.dp)) { Empty(it) } } }
     val body = data.body ?: return
 
-    heading("make", "What to make")
+    heading("make", "What to make", body.make.caption)
     ranked("make", body.make.rows, body.make.empty, body.make.top, "make" in full, onFull) { row, last ->
         PiRowCard(row, "make:${row.key}", last, open, onToggle)
     }
     piNotes("notes:make", body.make.notes)
 
-    heading("chains", "Make it all yourself")
+    heading("chains", "Make it all yourself", body.chains.caption)
     ranked("chains", body.chains.rows, body.chains.empty, body.chains.top, "chains" in full, onFull) { row, last ->
         PiRowCard(row, "chains:${row.key}", last, open, onToggle)
     }
     piNotes("notes:chains", body.chains.notes)
 
-    heading("where", "Where")
+    heading("where", "Where", body.where.caption)
     where(body.where, "where" in full, onFull)
 
-    heading("plan", "The plan")
+    heading("plan", "The plan", body.plan.caption)
     plan(body.plan, now, open, onToggle)
 }
 
-private fun LazyListScope.heading(id: String, title: String) {
-    item(key = "head:$id") { Txt(title, type.h2, Modifier.padding(top = 28.dp, bottom = 12.dp)) }
+/** `caption` says what the section's figures are. */
+private fun LazyListScope.heading(id: String, title: String, caption: String) {
+    item(key = "head:$id") {
+        Column(Modifier.padding(top = 28.dp, bottom = 12.dp)) {
+            Txt(title, type.h2)
+            if (caption.isNotBlank()) Txt(caption, type.meta, Modifier.padding(top = 4.dp))
+        }
+    }
 }
 
 /** A list's first `top` rows as one card, with a button for the rest; `empty` stands in for none. */

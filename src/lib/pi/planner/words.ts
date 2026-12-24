@@ -9,7 +9,7 @@ import type { Plan, PlanSlot, PlanWarning } from "./plan.js";
 import { HIGHTECH_PLANET_NAMES } from "./rules.js";
 import type { PlannerSettings } from "./settings.js";
 import type { SetupKind, SetupResult, SetupSpec } from "./setups.js";
-import type { SystemScore } from "./systems.js";
+import { SCORE_PLANETS, type SystemScore } from "./systems.js";
 import { DEFAULT_MIN_LEVEL } from "./view.js";
 
 const DASH = "—";
@@ -26,6 +26,15 @@ export const INPUTS_OPTIONS: Option<PlannerSettings["inputs"]>[] = [
 export function lowestFeesText(name: string | null): string {
   return name === null ? "Lowest fees" : `Lowest fees (${name})`;
 }
+
+/** How many rows of each ranked list are shown before "Show all". */
+export const TOP = { make: 15, chains: 10, where: 10 } as const;
+
+/** What each list's figure is, for a client without the page's column headings. */
+export const MAKE_CAPTION = "ISK a day for one planet, after taxes and fees";
+export const CHAINS_CAPTION = "ISK a day per planet, nothing bought, after taxes and fees";
+export const WHERE_CAPTION = `Score per day, on one character's best ${SCORE_PLANETS} planets`;
+export const PLAN_CAPTION = "ISK a day per planet, after taxes and fees";
 
 /** "2 of 6 planets used", beside a character's name in the plan. */
 export function planetsUsedText(used: number, planets: number): string {

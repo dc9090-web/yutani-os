@@ -45,9 +45,10 @@ PI market, planner and colonies, then each character's skills, training, clones,
 Some fields were worked out against the server's clock at `generatedAt`: a countdown, a progress
 bar, which queue entry is in training. A saved copy of them goes stale, and because the ETag
 ignores the clock a fresh fetch may never come. **Do not show these from a saved copy. Recompute
-them** from the raw fields listed beside each one below (marked ⏱). Three small functions cover all
-of it; port them from `src/lib/view/format.ts` and `src/lib/view/skills.ts` with their tests
-(`tests/view/format.test.ts`, `tests/view/skills.test.ts`):
+them** from the raw fields listed beside each one below (marked ⏱). For the character screens three
+small functions cover it; port them from `src/lib/view/format.ts` and `src/lib/view/skills.ts` with
+their tests (`tests/view/format.test.ts`, `tests/view/skills.test.ts`). The PI resources need a phase
+rule and two more, described under [the clock in PI](#the-clock-in-pi).
 
 ```ts
 /** A stored queue entry. Timestamps are ISO-8601 UTC; both are null on a paused queue. */
@@ -286,7 +287,8 @@ interface PiPlannerView {
   body: { make: PiSection; chains: PiSection; where: PiWhere; plan: PiPlan } | null;
 }
 // A ranked list, best first. `top`: how many the site shows before "Show all".
-interface PiSection { empty: string | null; top: number; rows: PiRow[]; notes: string[] }
+// `caption`: what the section's figures are, to show under its heading.
+interface PiSection { caption: string; empty: string | null; top: number; rows: PiRow[]; notes: string[] }
 interface PiRow {
   key: string;            // unique in its list; in the plan, across all characters
   typeId: number; name: string;
@@ -298,7 +300,7 @@ interface PiRow {
                           // chains: Planets, Profit per day. A slot: Hauling per reset
   lines: string[];        // the site's panel; the assumptions sentence, if any, is last
 }
-interface PiWhere { empty: string | null; top: number; rows: PiSystemRow[]; notes: string[] }
+interface PiWhere { caption: string; empty: string | null; top: number; rows: PiSystemRow[]; notes: string[] }
 interface PiSystemRow {
   id: number; name: string; sec: string; secClass: "sec-high" | "sec-low" | "sec-null";
   jumps: number; lowsecJumps: number;
@@ -307,6 +309,7 @@ interface PiSystemRow {
   inUse: boolean;         // the plan extracts here
 }
 interface PiPlan {
+  caption: string;        // "ISK a day per planet, after taxes and fees": the slots' figure
   totals: PiFact[];       // Profit per day, Profit per month, Setup cost, once, Hauling per reset, Working capital
   coloniesNow: { from: string | null; text: string }[];
                           // what the colonies make, by phase. Empty without colonies
@@ -317,7 +320,8 @@ interface PiPlan {
 }
 ```
 
-⏱ In `coloniesNow` use the last phase whose `from` is null or has passed.
+⏱ In `coloniesNow` use the last phase whose `from` is null or has passed
+([the phase rule](#the-clock-in-pi)).
 
 ## `GET /api/v1/pi/colonies` — `pi/colonies.json`
 
@@ -360,9 +364,40 @@ interface PiColonyPhase {
 }
 ```
 
-⏱ In `phases` and in `totals`, use the last phase whose `from` is null or has passed. In that phase
-the `due` entry with the earliest `at`, null meaning now, is what the colony needs; of two at the
-same moment, the one listed first.
+### The clock in PI
+
+⏱ **The phase rule.** In `phases`, in `totals` and in the planner's `coloniesNow`, use the last phase
+whose `from` is null or has passed.
+
+In a colony's phase, the `due` entry with the earliest `at`, null meaning now, is what the colony
+needs; of two at the same moment, the one listed first. Its sentence, with `at` as milliseconds:
+
+| `reason` | Sentence |
+| --- | --- |
+| `noProgram` | `Extractor has no program` |
+| `extractor` | `Extractor ` + `whenText("ended", "ends", at, now)` |
+| `inputs` | `Inputs ` + `whenText("ran out", "run out", at, now)` |
+
+With `due` empty, show `idle`. It is expired when `at <= now`, soon within 24 hours, else fine. Sort
+colonies by that `at`, idle ones last, then by character and planet name.
+
+The other times are worded the same way, after ` · `: an extractor's `endsAt` with
+`whenText("ended", "ends", …)`, an import's `runsOutAt` with `whenText("ran out", "runs out", …)`
+(nothing when null). The two functions are in `src/lib/pi/colonies/words.ts`:
+
+```ts
+// spanText(ms) → "12 m" | "3 h" | "1 d" | "1 d 4 h"; rounds down, never negative
+if (ms < 1 hour) return `${max(0, floor(ms / 1 minute))} m`
+if (ms < 1 day)  return `${floor(ms / 1 hour)} h`
+hours = floor((ms % 1 day) / 1 hour)
+return `${floor(ms / 1 day)} d` + (hours === 0 ? "" : ` ${hours} h`)
+
+// whenText(past, future, at, now)
+return at <= now ? `${past} ${spanText(now - at)} ago` : `${future} in ${spanText(at - now)}`
+```
+
+`checkedAt` and `lastUpdate` are worded with `relativeTime` from `src/lib/view/format.ts`: "checked 5 m ago",
+"Stock as of 2 days ago".
 
 ## `GET /api/v1/characters/{id}/skills` — `characters/{id}/skills.json`
 

@@ -106,6 +106,7 @@ class PiScreenTest {
         val body = Fixtures.decode(Paths.PI_PLANNER, PiPlanner.serializer()).body!!
         openTab("Planner", "Change these on the site")
         listOf("What to make", "Make it all yourself", "Where", "The plan").forEach { onNodeWithText(it).assertExists() }
+        listOf(body.make.caption, body.chains.caption, body.where.caption, body.plan.caption).forEach { onNodeWithText(it).assertExists() }
         onNodeWithText("Jumps 2 · Low-sec jumps 1").assertExists()
         val line = body.make.rows.first().lines.first()
         onNodeWithText(line).assertDoesNotExist()

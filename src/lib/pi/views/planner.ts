@@ -19,16 +19,14 @@ import {
   assumptionText, buildContext, buildTables, planFor, selectedCharacters, sellerOf, slotsWithKeys, type PlannerTables,
 } from "../planner/view.js";
 import {
-  ASSUMED_NOTE, CHAINS_EMPTY, coloniesText, haulText, INPUTS_OPTIONS, inUseText, isAssumed, KIND_LABEL, leftOutText,
-  lowestFeesText, nameOf, nobodyText, noneInRangeText, placeOf, planetCounts, planetsUsedText, planNotes, planTotals,
-  planWarningLines, rankingNotes, SELLING_OPTIONS, setupFrom, setupMargin, setupsEmptyText, slotHaul, warningText,
+  ASSUMED_NOTE, CHAINS_CAPTION, CHAINS_EMPTY, coloniesText, haulText, INPUTS_OPTIONS, inUseText, isAssumed, KIND_LABEL, leftOutText,
+  lowestFeesText, MAKE_CAPTION, nameOf, nobodyText, noneInRangeText, placeOf, PLAN_CAPTION, planetCounts, planetsUsedText, planNotes, planTotals,
+  planWarningLines, rankingNotes, SELLING_OPTIONS, setupFrom, setupMargin, setupsEmptyText, slotHaul, TOP, warningText, WHERE_CAPTION,
 } from "../planner/words.js";
 import type { PiMarketData, PiObservations, PiPlanetType, PiSystem, PlannerCharacter } from "../types.js";
 import type { PiFact } from "./market.js";
 
 const DASH = "—";
-/** How many rows of each list the page shows before "Show all". */
-const TOP = { make: 15, chains: 10, where: 10 } as const;
 
 export interface PiPlannerView {
   settings: PiFact[];
@@ -37,8 +35,8 @@ export interface PiPlannerView {
   body: { make: PiSection; chains: PiSection; where: PiWhere; plan: PiPlan } | null;
 }
 
-/** A ranked list, best first. `top`: how many the page shows before "Show all". */
-export interface PiSection { empty: string | null; top: number; rows: PiRow[]; notes: string[] }
+/** A ranked list, best first. `caption`: what its figure is. `top`: how many the page shows before "Show all". */
+export interface PiSection { caption: string; empty: string | null; top: number; rows: PiRow[]; notes: string[] }
 
 export interface PiRow {
   /** Unique in its list. */
@@ -55,7 +53,7 @@ export interface PiRow {
   lines: string[];
 }
 
-export interface PiWhere { empty: string | null; top: number; rows: PiSystemRow[]; notes: string[] }
+export interface PiWhere { caption: string; empty: string | null; top: number; rows: PiSystemRow[]; notes: string[] }
 
 export interface PiSystemRow {
   id: number; name: string; sec: string; secClass: "sec-high" | "sec-low" | "sec-null";
@@ -68,6 +66,7 @@ export interface PiSystemRow {
 }
 
 export interface PiPlan {
+  caption: string;
   totals: PiFact[];
   /** "Your colonies now make about …", by phase. Empty without colonies. */
   coloniesNow: { from: string | null; text: string }[];
@@ -145,24 +144,25 @@ function chainRow(r: ChainResult, owner: PlannerCharacter, { index, planetTypes,
 
 /** A list's rows with what the page says under them, or in place of them. */
 function section<T extends { assumptions: Assumption[] }>(
-  found: T[], leftOut: number, noun: "setup" | "product", top: number, none: string, row: (r: T) => PiRow,
+  caption: string, found: T[], leftOut: number, noun: "setup" | "product", top: number, none: string, row: (r: T) => PiRow,
 ): PiSection {
-  if (found.length === 0) return { empty: none, top, rows: [], notes: leftOut === 0 ? [] : [leftOutText(leftOut, noun)] };
+  if (found.length === 0) return { caption, empty: none, top, rows: [], notes: leftOut === 0 ? [] : [leftOutText(leftOut, noun)] };
   const rate = found.some((r) => r.assumptions.includes("rate"));
-  return { empty: null, top, rows: found.map(row), notes: rankingNotes(rate, leftOut, noun) };
+  return { caption, empty: null, top, rows: found.map(row), notes: rankingNotes(rate, leftOut, noun) };
 }
 
 function sections({ setups, skippedForPrice, chains, chainsSkippedForPrice }: PlannerTables, owner: PlannerCharacter, context: Context) {
   return {
-    make: section(setups, skippedForPrice, "setup", TOP.make, setupsEmptyText(skippedForPrice), (r) => setupRow(r, owner, context)),
-    chains: section(chains, chainsSkippedForPrice, "product", TOP.chains, CHAINS_EMPTY, (r) => chainRow(r, owner, context)),
+    make: section(MAKE_CAPTION, setups, skippedForPrice, "setup", TOP.make, setupsEmptyText(skippedForPrice), (r) => setupRow(r, owner, context)),
+    chains: section(CHAINS_CAPTION, chains, chainsSkippedForPrice, "product", TOP.chains, CHAINS_EMPTY, (r) => chainRow(r, owner, context)),
   };
 }
 
 function whereView(systems: PiSystem[], scored: SystemScore[], chosen: SystemScore[], { planetTypes, settings }: Context): PiWhere {
-  if (scored.length === 0) return { empty: noneInRangeText(systems, settings.maxJumps), top: TOP.where, rows: [], notes: [] };
+  if (scored.length === 0) return { caption: WHERE_CAPTION, empty: noneInRangeText(systems, settings.maxJumps), top: TOP.where, rows: [], notes: [] };
   const byDefault = !chosen.some(({ system }) => settings.systemIds.includes(system.id));
   return {
+    caption: WHERE_CAPTION,
     empty: null,
     top: TOP.where,
     rows: scored.map((row) => {
@@ -209,6 +209,7 @@ function planView(
 ): PiPlan {
   const { index, settings } = context;
   return {
+    caption: PLAN_CAPTION,
     totals: planTotals(plan).map((t) => ({ label: t.label, value: marked(t.value, t.marked) })),
     coloniesNow,
     warnings: planWarningLines(plan.warnings, index, settings, systems).map(warningText),

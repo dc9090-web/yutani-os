@@ -5,13 +5,12 @@ import type { ProductIndex } from "../../lib/pi/planner/fit.js";
 import { HIGHTECH_PLANET_NAMES } from "../../lib/pi/planner/rules.js";
 import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import type { SetupResult } from "../../lib/pi/planner/setups.js";
-import { haulText, KIND_LABEL, nameOf, setupFrom, setupMargin, setupsEmptyText } from "../../lib/pi/planner/words.js";
+import { haulText, KIND_LABEL, nameOf, setupFrom, setupMargin, setupsEmptyText, TOP } from "../../lib/pi/planner/words.js";
 import type { PiMarketData } from "../../lib/pi/types.js";
 import { TemplateCell } from "./CopyTemplate.js";
 import { EmptyRanking, Money, ProductCell, RankingFoot, RankingRow, RateMark, useRanking, type Figures } from "./Ranking.js";
 
 const DASH = "—";
-const TOP = 15;
 const FIGURES: Figures<SetupResult> = {
   profit: (r) => r.profit,
   stock: (r) => (r.spec.kind === "extract" ? null : r.workingCapital),
@@ -38,7 +37,7 @@ export function SetupsTable({ setups, skippedForPrice, index, market, settings, 
   opener: Ref<HTMLButtonElement>;
   onSelect: (id: string) => void;
 }) {
-  const { shown, header, showAll } = useRanking(setups, FIGURES, "profit", TOP);
+  const { shown, header, showAll } = useRanking(setups, FIGURES, "profit", TOP.make);
 
   return (
     <section className="yo-card pi-ranking">
