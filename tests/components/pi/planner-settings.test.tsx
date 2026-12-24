@@ -13,6 +13,13 @@ const notice = () => screen.queryByText("Settings not saved");
 const failing = async () => new Response(null, { status: 500 });
 const row = (resetDays: number) => ({ ...DEFAULT_SETTINGS, resetDays });
 
+/** A save that failed stays current for later pages, and so for later tests: one that lands ends that. */
+async function saveOnceMore(settle: () => Promise<void>) {
+  type("4");
+  await settle();
+  expect(notice()).toBeNull();
+}
+
 beforeEach(() => localStorage.clear());
 
 describe("the planner's settings", () => {
@@ -52,11 +59,14 @@ describe("the planner's settings", () => {
   });
 
   it("treats a redirect to the login page as a failure", async () => {
-    const { settle } = stubSettings(async () => ({ ok: true, redirected: true }) as Response);
+    let answer = async () => ({ ok: true, redirected: true }) as Response;
+    const { settle } = stubSettings(() => answer());
     show();
     fireEvent.click(orders());
     await settle();
     expect(notice()).toBeInTheDocument();
+    answer = async () => Response.json({});
+    await saveOnceMore(settle);
   });
 
   it("sends one save at a time, then only the newest", async () => {
@@ -90,12 +100,15 @@ describe("the planner's settings", () => {
 
   it("keeps the browser's entry when the carry-over fails", async () => {
     localStorage.setItem(KEY, '{"resetDays":7}');
-    const { settle } = stubSettings(failing);
+    let answer = failing;
+    const { settle } = stubSettings(() => answer());
     show();
     await settle();
     expect(localStorage.getItem(KEY)).toBe('{"resetDays":7}');
     expect(resetEvery()).toHaveValue(7);
     expect(notice()).toBeInTheDocument();
+    answer = async () => Response.json({});
+    await saveOnceMore(settle);
   });
 
   it("drops the entry when the server has settings", async () => {

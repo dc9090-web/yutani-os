@@ -55,8 +55,23 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-/** The edit made on this very page, or on a later one: the Back button brings the old page's data back. */
-const editedSince = (loadedAt: number) => (edited !== null && edited.page >= loadedAt ? edited.settings : null);
+/**
+ * The edit that is newer than what the page loaded at `loadedAt` says: one made on this very page or a
+ * later one (the Back button brings the old page's data back), or one the server does not have yet.
+ */
+const editedSince = (loadedAt: number) => (edited !== null && (sending || failed || edited.page >= loadedAt) ? edited.settings : null);
+
+/** `edited.page` never moves backwards. */
+function remember(loadedAt: number, settings: PlannerSettings) {
+  edited = { page: Math.max(edited?.page ?? loadedAt, loadedAt), settings };
+}
+
+/** The newer edit, if any, which this page now holds too. */
+function adopt(loadedAt: number): PlannerSettings | null {
+  const settings = editedSince(loadedAt);
+  if (settings !== null) remember(loadedAt, settings);
+  return settings;
+}
 
 /**
  * The planner's settings, kept on the server: `loaded` is what it had when the page was loaded at
@@ -64,17 +79,17 @@ const editedSince = (loadedAt: number) => (edited !== null && edited.page >= loa
  * are carried over once.
  */
 export function usePlannerSettings(loaded: PlannerSettings | null, loadedAt: number) {
-  const [settings, setSettings] = useState<PlannerSettings>(() => editedSince(loadedAt) ?? loaded ?? DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<PlannerSettings>(() => adopt(loadedAt) ?? loaded ?? DEFAULT_SETTINGS);
   const notSaved = useSyncExternalStore(subscribe, () => failed, () => false);
 
   const change = (next: PlannerSettings) => {
     setSettings(next);
-    edited = { page: loadedAt, settings: next };
+    remember(loadedAt, next);
     save(next);
   };
   const reset = () => {
     setSettings(DEFAULT_SETTINGS);
-    edited = { page: loadedAt, settings: DEFAULT_SETTINGS };
+    remember(loadedAt, DEFAULT_SETTINGS);
     forget(SETTINGS_KEY);
     save(null);
   };
@@ -86,7 +101,7 @@ export function usePlannerSettings(loaded: PlannerSettings | null, loadedAt: num
     if (loaded === null && typeof kept === "object" && kept !== null && !Array.isArray(kept)) {
       const carried = parseSettings(kept);
       setSettings(carried);
-      edited = { page: loadedAt, settings: carried };
+      remember(loadedAt, carried);
       save(carried, () => forget(SETTINGS_KEY));
     } else {
       forget(SETTINGS_KEY);

@@ -24,3 +24,23 @@ describe("the planner's settings", () => {
     expect(await getPlannerSettings()).toEqual({ ...DEFAULT_SETTINGS, selling: "orders" });
   });
 });
+
+// The live deploy starts the new app before it applies the schema. `resetDb` brings the table back.
+describe("the planner's settings without their table", () => {
+  it("reads as none saved, while a write still fails", async () => {
+    await pool.query("DROP TABLE pi_planner_settings");
+    expect(await getPlannerSettings()).toBeNull();
+    await expect(savePlannerSettings(DEFAULT_SETTINGS)).rejects.toMatchObject({ code: "42P01" });
+    await expect(clearPlannerSettings()).rejects.toMatchObject({ code: "42P01" });
+  });
+
+  it("still throws every other error", async () => {
+    await pool.query("DROP TABLE pi_planner_settings");
+    await pool.query("CREATE TABLE pi_planner_settings (other integer)");
+    try {
+      await expect(getPlannerSettings()).rejects.toMatchObject({ code: "42703" });
+    } finally {
+      await pool.query("DROP TABLE pi_planner_settings");
+    }
+  });
+});
