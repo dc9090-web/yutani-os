@@ -5,7 +5,7 @@ import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import type { SetupResult, SetupSpec } from "../../lib/pi/planner/setups.js";
 import { templateFor } from "../../lib/pi/template/template.js";
 import type { PiMarketData, PiPlanetType } from "../../lib/pi/types.js";
-import { KIND_LABEL, nameOf, planetName } from "./words.js";
+import { KIND_LABEL, nameOf, planetName } from "../../lib/pi/planner/words.js";
 
 export { BARREN };
 

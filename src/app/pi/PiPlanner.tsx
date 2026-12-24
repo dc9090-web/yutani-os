@@ -6,9 +6,9 @@ import { indexObservations } from "../../lib/pi/planner/observations.js";
 import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import type { Assumption } from "../../lib/pi/planner/setups.js";
 import { chosenSystems, scoreSystems } from "../../lib/pi/planner/systems.js";
-import { assumptionText, buildContext, buildTables, DEFAULT_MIN_LEVEL, planFor, selectedCharacters, sellerOf, slotsWithKeys, toggleSystem } from "../../lib/pi/planner/view.js";
+import { assumptionText, buildContext, buildTables, planFor, selectedCharacters, sellerOf, slotsWithKeys, toggleSystem } from "../../lib/pi/planner/view.js";
 import type { PiMarketData, PiObservations, PiSystem, PlannerCharacter } from "../../lib/pi/types.js";
-import { roman } from "../../lib/view/format.js";
+import { nobodyText } from "../../lib/pi/planner/words.js";
 import { ChainsTable } from "./ChainsTable.js";
 import { isDocked, usePanel } from "./PanelShell.js";
 import { PiLoading } from "./PiLoading.js";
@@ -94,11 +94,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded, c
       <PlannerSettingsBar settings={settings} characters={characters} planetTypes={planetTypes} selected={selected} onChange={change} onReset={reset} />
       {notSaved ? <p role="status" className="yo-bad">Settings not saved</p> : null}
       {owner === null ? (
-        <p className="yo-empty">
-          {settings.characterIds === null
-            ? `No character has Command Center Upgrades ${roman(DEFAULT_MIN_LEVEL)} or higher yet. Tick a character to plan for them.`
-            : "Select at least one character to rank setups."}
-        </p>
+        <p className="yo-empty">{nobodyText(settings)}</p>
       ) : (
         <>
           <SetupsTable

@@ -1,14 +1,14 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { piMoney } from "../../lib/pi/format.js";
+import { piMoney, planetLabel } from "../../lib/pi/format.js";
 import type { ProductIndex } from "../../lib/pi/planner/fit.js";
 import { rawsOn } from "../../lib/pi/planner/setups.js";
 import type { PlanetBest, SystemScore } from "../../lib/pi/planner/systems.js";
+import { ASSUMED_NOTE, nameOf, planetName } from "../../lib/pi/planner/words.js";
 import type { PiMarketData, PiObservations } from "../../lib/pi/types.js";
 import { ObservationFields } from "./ObservationFields.js";
-import { ASSUMED_NOTE, Mark } from "./Ranking.js";
+import { Mark } from "./Ranking.js";
 import type { SaveObservation } from "./use-observations.js";
-import { nameOf, planetLabel, planetName } from "./words.js";
 
 const DASH = "—";
 

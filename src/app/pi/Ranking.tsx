@@ -2,6 +2,7 @@
 import { useState, type ReactNode, type Ref } from "react";
 import { piMoney } from "../../lib/pi/format.js";
 import type { Assumption } from "../../lib/pi/planner/setups.js";
+import { leftOutText, rankingNotes } from "../../lib/pi/planner/words.js";
 
 /** The figures a table can be sorted by. A row without one (null) comes last either way. */
 export type Figures<T> = Record<string, (row: T) => number | null>;
@@ -43,9 +44,6 @@ export function Mark({ on }: { on: boolean }) {
   return <span className="pi-asterisk">{on ? "*" : ""}</span>;
 }
 
-/** What the asterisk means under "Where", whose figures lose it only once rate and tax were both read in-game. */
-export const ASSUMED_NOTE = "* rests on an assumed extraction rate or customs tax";
-
 /** The asterisk of a figure that rests on the assumed extraction rate. */
 export function RateMark({ assumptions }: { assumptions: Assumption[] }) {
   return <Mark on={assumptions.includes("rate")} />;
@@ -84,28 +82,22 @@ export function ProductCell({ typeId, name, selected, opener }: {
   );
 }
 
-function LeftOut({ count, noun }: { count: number; noun: string }) {
-  return <p>{`${count} ${noun}${count === 1 ? "" : "s"} left out: a price is missing`}</p>;
-}
-
 /** In place of a table without rows: why there are none, and what was left out. */
-export function EmptyRanking({ children, leftOut, noun }: { children: string; leftOut: number; noun: string }) {
+export function EmptyRanking({ children, leftOut, noun }: { children: string; leftOut: number; noun: "setup" | "product" }) {
   return (
     <>
       <p className="yo-empty">{children}</p>
-      {leftOut === 0 ? null : <div className="pi-foot"><LeftOut count={leftOut} noun={noun} /></div>}
+      {leftOut === 0 ? null : <div className="pi-foot"><p>{leftOutText(leftOut, noun)}</p></div>}
     </>
   );
 }
 
 /** What the figures rest on, what was left out, and the "show all" control. */
-export function RankingFoot({ marked, leftOut, noun, showAll }: { marked: boolean; leftOut: number; noun: string; showAll: ReactNode }) {
+export function RankingFoot({ marked, leftOut, noun, showAll }: { marked: boolean; leftOut: number; noun: "setup" | "product"; showAll: ReactNode }) {
   return (
     <div className="pi-foot pi-ranking-foot">
       <div>
-        {marked ? <p>* rests on the assumed extraction rate</p> : null}
-        <p>Every profit rests on an assumed customs tax</p>
-        {leftOut === 0 ? null : <LeftOut count={leftOut} noun={noun} />}
+        {rankingNotes(marked, leftOut, noun).map((note) => <p key={note}>{note}</p>)}
       </div>
       {showAll}
     </div>

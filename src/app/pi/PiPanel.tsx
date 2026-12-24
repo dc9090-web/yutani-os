@@ -1,33 +1,16 @@
 "use client";
 import { Fragment, useEffect, useRef } from "react";
-import { piUnits } from "../../lib/pi/format.js";
 import { PI_TIER_LABELS } from "../../lib/pi/groups.js";
-import { spreadPct, usedIn } from "../../lib/pi/relations.js";
-import type { PiPlanetType, PiPrice, PiProduct, PiRecipe } from "../../lib/pi/types.js";
-import { grouped, isk } from "../../lib/view/format.js";
+import { iskOrDash, onMarketText, perCycleText, spreadText } from "../../lib/pi/market-words.js";
+import { usedIn } from "../../lib/pi/relations.js";
+import type { PiPlanetType, PiProduct } from "../../lib/pi/types.js";
+import { grouped } from "../../lib/view/format.js";
 import { PanelShell } from "./PanelShell.js";
 
 const DASH = "—";
-const iskOrDash = (value: number | null | undefined): string => (value == null ? DASH : isk(value));
 
 function Figure({ label, value }: { label: string; value: string }) {
   return <div className="pi-figure"><dt className="yo-label">{label}</dt>{" "}<dd className="yo-figure">{value}</dd></div>;
-}
-
-/** "1.2M units for sale (48 orders)" — one side of the market. */
-function side(volume: number | null, orders: number | null, what: string): string {
-  const units = volume === null ? DASH : piUnits(volume);
-  const count = orders === null ? DASH : grouped(orders);
-  return `${units} units ${what} (${count} order${orders === 1 ? "" : "s"})`;
-}
-
-function onMarket(price: PiPrice | null): string {
-  if (price === null) return DASH;
-  return `${side(price.sellVolume, price.sellOrders, "for sale")} · ${side(price.buyVolume, price.buyOrders, "wanted")}`;
-}
-
-function perCycle({ cycleSeconds, outputQuantity }: PiRecipe): string {
-  return `${outputQuantity} per ${cycleSeconds === 3600 ? "hour" : `${cycleSeconds / 60} min`}`;
 }
 
 /** Product names that select their product, comma-separated, each with its quantity if it has one. */
@@ -56,7 +39,6 @@ export function PiPanel({ product, products, planetTypes, onSelect, onClose }: {
   onClose: () => void;
 }) {
   const { price, recipe } = product;
-  const spread = spreadPct(price);
   const uses = usedIn(products, product.typeId).map((typeId) => ({ typeId }));
   const planets = planetTypes.filter((p) => product.planetTypeIds.includes(p.typeId)).map((p) => p.name);
 
@@ -77,18 +59,18 @@ export function PiPanel({ product, products, planetTypes, onSelect, onClose }: {
       <dl className="pi-figures">
         <Figure label="Sell" value={iskOrDash(price?.sell)} />
         <Figure label="Buy" value={iskOrDash(price?.buy)} />
-        <Figure label="Spread" value={spread === null ? DASH : `${spread.toFixed(1)}%`} />
+        <Figure label="Spread" value={spreadText(price)} />
         <Figure label="5% sell" value={iskOrDash(price?.sellPercentile)} />
         <Figure label="5% buy" value={iskOrDash(price?.buyPercentile)} />
       </dl>
       <div className="pi-facts">
-        <p>On market: <span className="yo-mono">{onMarket(price)}</span></p>
+        <p>On market: <span className="yo-mono">{onMarketText(price)}</span></p>
         {recipe === null ? (
           <p>Found on: {planets.length === 0 ? DASH : planets.join(", ")}</p>
         ) : (
           <p>
             Made from: <ProductLinks items={recipe.inputs} products={products} onSelect={pick} />
-            {" → "}<span className="yo-mono">{perCycle(recipe)}</span>
+            {" → "}<span className="yo-mono">{perCycleText(recipe)}</span>
           </p>
         )}
         <p>

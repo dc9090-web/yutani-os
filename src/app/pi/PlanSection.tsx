@@ -4,48 +4,29 @@ import type { ColoniesTotal } from "../../lib/pi/colonies/total.js";
 import { piMoney } from "../../lib/pi/format.js";
 import type { ProductIndex } from "../../lib/pi/planner/fit.js";
 import type { Plan, PlanSlot, PlanWarning } from "../../lib/pi/planner/plan.js";
-import { HIGHTECH_PLANET_NAMES } from "../../lib/pi/planner/rules.js";
 import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { slotsWithKeys } from "../../lib/pi/planner/view.js";
+import {
+  coloniesText, haulText, isAssumed, KIND_LABEL, nameOf, placeOf, planNotes, planTotals, planWarningLines, slotHaul, warningText,
+} from "../../lib/pi/planner/words.js";
 import type { PiMarketData, PiSystem } from "../../lib/pi/types.js";
 import { TemplateCell } from "./CopyTemplate.js";
-import { ASSUMED_NOTE, Mark, ProductCell, RankingRow, RateMark } from "./Ranking.js";
-import { haulText, KIND_LABEL, nameOf, planetLabel, planWarningLines, slotHaul } from "./words.js";
-
-/** A share of a chain rests on the taxes, and nearly always the rates, of the chain's other planets too. */
-const isAssumed = ({ chainProductId, result }: PlanSlot): boolean => chainProductId !== null || result.assumptions.length > 0;
-
-/** "Tama IV", or what kind of high-sec planet a factory needs. */
-function placeOf({ place, result }: PlanSlot, systems: PiSystem[]): string {
-  if (place === null) return `Any high-sec ${result.spec.needsHightechPlanet ? `${HIGHTECH_PLANET_NAMES.join(" or ")} ` : ""}planet`;
-  const system = systems.find((s) => s.id === place.systemId);
-  const planet = system?.planets.find((p) => p.id === place.planetId);
-  return system && planet ? planetLabel(system.name, planet.index) : `Planet ${place.planetId}`;
-}
+import { Mark, ProductCell, RankingRow, RateMark } from "./Ranking.js";
 
 function Figure({ label, children }: { label: string; children: ReactNode }) {
   return <div className="pi-figure"><dt className="yo-label">{label}</dt><dd className="yo-mono">{children}</dd></div>;
 }
 
 /** What the whole plan comes to. */
-function Totals({ plan: { totals, characters } }: { plan: Plan }) {
-  const slots = characters.flatMap((c) => c.slots);
-  const assumed = slots.some(isAssumed);
-  const rate = slots.some((s) => s.result.assumptions.includes("rate"));
-  const chained = slots.some((s) => s.chainProductId !== null);
-  const notes = [
-    assumed && ASSUMED_NOTE,
-    chained && "Hauling counts goods moved between your own planets twice: out of one planet and into the next.",
-    chained && "A chain's profit is shared evenly across its planets.",
-  ].filter((note) => note !== false);
+function Totals({ plan }: { plan: Plan }) {
+  const notes = planNotes(plan);
   return (
     <>
       <dl className="pi-figures">
-        <Figure label="Profit per day">{piMoney(totals.profitPerDay)}<Mark on={assumed} /></Figure>
-        <Figure label="Profit per month">{piMoney(totals.profitPerMonth)}<Mark on={assumed} /></Figure>
-        <Figure label="Setup cost, once">{piMoney(totals.setupCost)}<Mark on={rate} /></Figure>
-        <Figure label="Hauling per reset">{haulText(totals)}<Mark on={rate} /></Figure>
-        <Figure label="Working capital">{piMoney(totals.workingCapital)}</Figure>
+        {planTotals(plan).map(({ label, value, marked }) => (
+          // Working capital rests on no assumption, so it has no place for the asterisk.
+          <Figure key={label} label={label}>{value}{label === "Working capital" ? null : <Mark on={marked} />}</Figure>
+        ))}
       </dl>
       {notes.length === 0 ? null : <div className="pi-foot"><div>{notes.map((note) => <p key={note}>{note}</p>)}</div></div>}
     </>
@@ -66,10 +47,10 @@ export function Warnings({ warnings, index, settings, systems }: {
   if (warnings.length === 0) return null;
   return (
     <ul className="pi-warnings" aria-label="Warnings">
-      {planWarningLines(warnings, index, settings, systems).map(({ sentence, names }) => {
+      {planWarningLines(warnings, index, settings, systems).map((line) => {
+        const { sentence, names } = line;
         const more = names.length - NAMES_SHOWN;
-        if (names.length === 0) return <li key={sentence}>{sentence}</li>;
-        if (more <= 0) return <li key={sentence}>{`${sentence}: ${names.join(", ")}.`}</li>;
+        if (more <= 0) return <li key={sentence}>{warningText(line)}</li>;
         return (
           <li key={sentence}>
             {`${sentence}: ${names.slice(0, NAMES_SHOWN).join(", ")} `}
@@ -79,11 +60,6 @@ export function Warnings({ warnings, index, settings, systems }: {
       })}
     </ul>
   );
-}
-
-function coloniesText({ perDay, someUnpriced }: ColoniesTotal): string {
-  const figure = perDay === null ? "—" : piMoney(perDay);
-  return `Your colonies now make about ${figure} a day, before customs tax and fees.${someUnpriced ? " Some goods have no price." : ""}`;
 }
 
 /** "The plan": what each of the selected characters' planets should run, and what that comes to. */

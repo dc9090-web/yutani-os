@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ColonyFlow } from "../../../src/lib/pi/colonies/flow.js";
-import { byAttention, colonyAttention, SOON_MS, type Attention } from "../../../src/lib/pi/colonies/status.js";
+import { byAttention, colonyAttention, colonyDue, SOON_MS, type Attention } from "../../../src/lib/pi/colonies/status.js";
 import { colony, emptyExtractor, extractor, HOUR, T0 } from "./fixtures.js";
 
 const flow = (...runsOutMs: number[]): ColonyFlow => ({
@@ -37,6 +37,15 @@ describe("colonyAttention", () => {
 
   it("is idle with nothing to wait for", () => {
     expect(colonyAttention(colony(), flow(), T0)).toEqual({ state: "idle", reason: "idle", atMs: null });
+  });
+});
+
+describe("colonyDue", () => {
+  it("lists all the colony waits for: no program, then extractor ends, then inputs", () => {
+    const mixed = colony({ extractors: [emptyExtractor, extractor(1)] });
+    expect(colonyDue(mixed, flow(T0 + HOUR)).map((d) => d.reason)).toEqual(["noProgram", "extractor", "inputs"]);
+    expect(colonyDue(mixed, flow(T0 + HOUR)).map((d) => d.atMs)).toEqual([null, EXPIRY, T0 + HOUR]);
+    expect(colonyDue(colony(), flow())).toEqual([]);
   });
 });
 

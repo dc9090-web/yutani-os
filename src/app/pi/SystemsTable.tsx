@@ -1,13 +1,13 @@
 "use client";
-import { piMoney } from "../../lib/pi/format.js";
+import { piMoney, planetLabel } from "../../lib/pi/format.js";
 import type { ProductIndex } from "../../lib/pi/planner/fit.js";
 import { MAX_SYSTEMS, type PlannerSettings } from "../../lib/pi/planner/settings.js";
 import { SCORE_PLANETS, type SystemScore } from "../../lib/pi/planner/systems.js";
+import { ASSUMED_NOTE, inUseText, nameOf, noneInRangeText, planetCounts } from "../../lib/pi/planner/words.js";
 import type { PiPlanetType, PiSystem } from "../../lib/pi/types.js";
 import { secClass, secText } from "../../lib/view/format.js";
-import { ASSUMED_NOTE, Mark, RankingRow, useRanking, type Figures } from "./Ranking.js";
+import { Mark, RankingRow, useRanking, type Figures } from "./Ranking.js";
 import type { FailedSave } from "./use-observations.js";
-import { nameOf, planetLabel } from "./words.js";
 
 const DASH = "—";
 const TOP = 10;
@@ -18,23 +18,6 @@ const FIGURES: Figures<SystemScore> = {
   // Nothing makes a profit there: a dash, and last whichever way the column is sorted.
   score: ({ score }) => (score > 0 ? score : null),
 };
-
-/** "Barren 3 · Gas 2", in the order of the planet types. */
-function planetCounts({ planets }: PiSystem, planetTypes: PiPlanetType[]): string {
-  const counts = planetTypes.flatMap(({ typeId, name }) => {
-    const count = planets.filter((p) => p.typeId === typeId).length;
-    return count === 0 ? [] : `${name} ${count}`;
-  });
-  return counts.length === 0 ? DASH : counts.join(" · ");
-}
-
-function NoneInRange({ systems, maxJumps }: { systems: PiSystem[]; maxJumps: number }) {
-  // Jita always has low-sec around it: without any, the map has not been imported yet.
-  if (systems.length === 0) return <p className="yo-empty">The map is still loading. It arrives a few minutes after an update; reload shortly.</p>;
-  const jumps = (n: number) => `${n} jump${n === 1 ? "" : "s"}`;
-  const nearest = Math.min(...systems.map((s) => s.jumps));
-  return <p className="yo-empty">{`No low-sec system within ${jumps(maxJumps)} of Jita. The nearest is ${jumps(nearest)} away.`}</p>;
-}
 
 /** A reading that could not be saved. Its own row may belong to a system no longer on show. */
 function FailedLine({ failed: { planetId, typeId, reason }, systems, index, onDismiss }: {
@@ -51,13 +34,6 @@ function FailedLine({ failed: { planetId, typeId, reason }, systems, index, onDi
       <button type="button" className="yo-btn pi-close" aria-label={`Dismiss: ${what}`} onClick={onDismiss}>Dismiss</button>
     </div>
   );
-}
-
-/** Which systems the plan uses, in their order: the table may be sorted otherwise, or not show them all. */
-function inUseText(chosen: SystemScore[], byDefault: boolean): string {
-  const names = chosen.map((s) => s.system.name).join(", ");
-  if (byDefault) return `In use: ${names}, the top score, until you tick one`;
-  return `${chosen.length === 1 ? "In use" : "In use, in this order"}: ${names}`;
 }
 
 /** "Where": the low-sec systems in range, by what one character could earn there. */
@@ -88,7 +64,7 @@ export function SystemsTable({ systems, scored, chosen, settings, index, planetT
         <h2 id="pi-systems-title" className="yo-card-title">Where</h2>
         <span className="yo-card-meta">Low-sec near Jita, scored on one character&apos;s best {SCORE_PLANETS} planets</span>
       </div>
-      {scored.length === 0 ? <NoneInRange systems={systems} maxJumps={settings.maxJumps} /> : (
+      {scored.length === 0 ? <p className="yo-empty">{noneInRangeText(systems, settings.maxJumps)}</p> : (
         <>
           <table role="table" className="pi-table is-systems" aria-labelledby="pi-systems-title">
             <thead role="rowgroup">

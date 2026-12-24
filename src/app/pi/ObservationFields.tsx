@@ -6,7 +6,7 @@ import { LOWSEC_NPC_TAX, MAX_HEADS_PER_ECU, MAX_PROGRAM_HOURS, MIN_PROGRAM_HOURS
 import type { PiObservations, PiSystemPlanet, PlanetObservation, ResourceObservation } from "../../lib/pi/types.js";
 import { grouped } from "../../lib/view/format.js";
 import { rowKey, type SaveObservation } from "./use-observations.js";
-import { nameOf } from "./words.js";
+import { nameOf } from "../../lib/pi/planner/words.js";
 
 const percentText = (fraction: number): string => String(Number((fraction * 100).toFixed(6)));
 

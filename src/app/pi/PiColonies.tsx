@@ -6,17 +6,18 @@ import { byAttention, colonyAttention, type Attention } from "../../lib/pi/colon
 import { indexesOf, totalValue } from "../../lib/pi/colonies/total.js";
 import type { Colony, ColonyCharacter, PiColoniesData } from "../../lib/pi/colonies/types.js";
 import { colonyValue } from "../../lib/pi/colonies/value.js";
+import {
+  attentionText, COLONIES_EMPTY, COLONIES_NOTES, estimateNote, goods, PARTIAL_NOTE, slotsText,
+} from "../../lib/pi/colonies/words.js";
 import { piMoney } from "../../lib/pi/format.js";
 import { indexProducts, type ProductIndex } from "../../lib/pi/planner/fit.js";
 import type { PiMarketData } from "../../lib/pi/types.js";
 import { relativeTime, secClass, secText } from "../../lib/view/format.js";
-import { attentionText } from "./colony-words.js";
 import { ColonyPanel } from "./ColonyPanel.js";
 import { isDocked, usePanel } from "./PanelShell.js";
 import { Mark, RankingRow } from "./Ranking.js";
 import { ScopeNotice } from "./ScopeNotice.js";
 import { useNow } from "./use-now.js";
-import { nameOf } from "./words.js";
 
 const DASH = "—";
 
@@ -67,14 +68,14 @@ function Summary({ rows, characters, now }: { rows: Row[]; characters: ColonyCha
       <dl className="pi-figures">
         <Figure label="Colonies"><span className="yo-mono">{`${rows.length} of ${characters.reduce((sum, c) => sum + c.planets, 0)}`}</span></Figure>
         <Figure label="Next">{next === undefined ? DASH : `${next.colony.characterName} · ${next.colony.planetName} · ${next.needs}`}</Figure>
-        <Figure label="Estimated ISK a day" note={`before customs tax and fees${someUnpriced ? " · some goods have no price" : ""}`}>
+        <Figure label="Estimated ISK a day" note={estimateNote(someUnpriced)}>
           <span className="yo-mono">{rows.length === 0 || perDay === null ? DASH : piMoney(perDay)}</span>
         </Figure>
       </dl>
       <ul className="pi-notes" aria-label="Characters">
         {characters.map(({ id, name, planets, checkedAt }) => (
           <li key={id}>
-            {`${name} · ${used(id)} of ${planets} colonies · ${checkedAt === null ? "not checked yet" : `checked ${relativeTime(new Date(checkedAt), new Date(now))}`}`}
+            {`${name} · ${slotsText(used(id), planets)} · ${checkedAt === null ? "not checked yet" : `checked ${relativeTime(new Date(checkedAt), new Date(now))}`}`}
           </li>
         ))}
       </ul>
@@ -84,10 +85,6 @@ function Summary({ rows, characters, now }: { rows: Row[]; characters: ColonyCha
 
 /** Whether the row shows a figure that is short of some goods. */
 const leavesOut = ({ perDay, unpriced }: Row): boolean => perDay !== null && unpriced.length > 0;
-
-/** Names of the goods, comma-separated, each once; a dash for none. */
-const goods = (typeIds: number[], index: ProductIndex): string =>
-  [...new Set(typeIds)].map((id) => nameOf(index, id)).join(", ") || DASH;
 
 function ColoniesTable({ rows, index, now, selectedKey, opener, onSelect }: {
   rows: Row[];
@@ -147,9 +144,8 @@ function ColoniesTable({ rows, index, now, selectedKey, opener, onSelect }: {
       </table>
       <div className="pi-foot">
         <div>
-          {rows.some(leavesOut) ? <p>* leaves out goods with no price</p> : null}
-          <p>ISK a day is before customs tax and fees.</p>
-          <p>EVE only updates a colony when you open that planet in game, so stock is as of &quot;Seen in game&quot;. Extractor timers stay exact.</p>
+          {rows.some(leavesOut) ? <p>{PARTIAL_NOTE}</p> : null}
+          {COLONIES_NOTES.map((note) => <p key={note}>{note}</p>)}
         </div>
       </div>
     </section>
@@ -180,7 +176,7 @@ export function PiColonies({ data: { characters, colonies }, market, now: initia
       <Summary rows={rows} characters={characters} now={now} />
       {rows.length === 0 ? (
         <div className="yo-card">
-          <p className="page-sub">No colonies yet. When a character sets one up in game, it appears here within about half an hour.</p>
+          <p className="page-sub">{COLONIES_EMPTY}</p>
         </div>
       ) : (
         <ColoniesTable

@@ -2,8 +2,8 @@
 import type { Ref } from "react";
 import type { ChainResult } from "../../lib/pi/planner/chains.js";
 import type { ProductIndex } from "../../lib/pi/planner/fit.js";
+import { CHAINS_EMPTY, nameOf } from "../../lib/pi/planner/words.js";
 import { EmptyRanking, Money, ProductCell, RankingFoot, RankingRow, RateMark, useRanking, type Figures } from "./Ranking.js";
-import { nameOf } from "./words.js";
 
 const TOP = 10;
 const FIGURES: Figures<ChainResult> = {
@@ -30,7 +30,7 @@ export function ChainsTable({ chains, skippedForPrice, index, selectedId, opener
         <span className="yo-card-meta">Nothing bought, in ISK after taxes and fees</span>
       </div>
       {chains.length === 0 ? (
-        <EmptyRanking leftOut={skippedForPrice} noun="product">No product can be made and priced this way.</EmptyRanking>
+        <EmptyRanking leftOut={skippedForPrice} noun="product">{CHAINS_EMPTY}</EmptyRanking>
       ) : (
         <>
           <table role="table" className="pi-table is-chains" aria-labelledby="pi-chains-title">

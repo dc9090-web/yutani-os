@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Warnings } from "../../../src/app/pi/PlanSection.js";
-import { planWarningLines } from "../../../src/app/pi/words.js";
+import { planWarningLines } from "../../../src/lib/pi/planner/words.js";
 import { indexProducts } from "../../../src/lib/pi/planner/fit.js";
 import type { PlanWarning } from "../../../src/lib/pi/planner/plan.js";
 import { DEFAULT_SETTINGS } from "../../../src/lib/pi/planner/settings.js";
