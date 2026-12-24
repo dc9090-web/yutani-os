@@ -1,8 +1,9 @@
 // What the tests of the Planner tab's "Where" section share: a small map, and a stand-in for the endpoint.
 import { vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { PiPlanner } from "../../../src/app/pi/PiPlanner.js";
 import type { ColoniesTotal } from "../../../src/lib/pi/colonies/total.js";
+import type { PlannerSettings } from "../../../src/lib/pi/planner/settings.js";
 import type { ObservationWrite } from "../../../src/lib/pi/planner/observations.js";
 import type { PiMarketData, PiObservations, PiPrice, PiSystem, PlannerCharacter } from "../../../src/lib/pi/types.js";
 import {
@@ -63,14 +64,19 @@ export const systems: PiSystem[] = [
   near(5, "Remote", Array<number>(5).fill(PLANET_AB), { jumps: 9, lowsecJumps: 5 }),
 ];
 
-export function show({ map = systems, observations = NO_OBSERVATIONS, data = market, characters = [plannerCharacter(1, "Alice")], coloniesPerDay = null }: {
+/** Each page load is later than the one before, so no test sees another's edits as its own. */
+let pages = 0;
+
+export function show({ map = systems, observations = NO_OBSERVATIONS, data = market, characters = [plannerCharacter(1, "Alice")], coloniesPerDay = null, savedSettings = null, loadedAt = ++pages }: {
   map?: PiSystem[];
   observations?: PiObservations;
   data?: PiMarketData;
   characters?: PlannerCharacter[];
   coloniesPerDay?: ColoniesTotal | null;
+  savedSettings?: PlannerSettings | null;
+  loadedAt?: number;
 } = {}) {
-  return render(<PiPlanner market={data} characters={characters} systems={map} observations={observations} coloniesPerDay={coloniesPerDay} />);
+  return render(<PiPlanner market={data} characters={characters} systems={map} observations={observations} coloniesPerDay={coloniesPerDay} savedSettings={savedSettings} loadedAt={loadedAt} />);
 }
 
 export const where = () => screen.getByRole("table", { name: "Where" });
@@ -79,7 +85,25 @@ export const nameOfRow = (row: HTMLElement) => row.querySelector(".pi-row-button
 export const names = () => bodyRows(where()).map(nameOfRow);
 export const systemRow = (name: string) => bodyRows(where()).find((r) => nameOfRow(r) === name)!;
 export const cell = (row: HTMLElement, label: string) => row.querySelector(`[data-label="${label}"]`)!.textContent;
-export const stored = () => JSON.parse(localStorage.getItem(KEY)!) as { systemIds: number[]; maxJumps: number };
+
+/** `fetch` as the settings endpoint takes it: keeps each body in order and answers with `answer`. */
+export function stubSettings(answer: () => Promise<Response> = async () => Response.json({})) {
+  const bodies: (PlannerSettings | null)[] = [];
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (url !== "/api/pi/settings") throw new Error(`unexpected request: ${url}`);
+    bodies.push(JSON.parse(String(init.body)) as PlannerSettings | null);
+    return answer();
+  });
+  vi.stubGlobal("fetch", fetch);
+  /** Lets the queued saves go out. */
+  const settle = () => act(() => new Promise<void>((done) => { setTimeout(done, 0); }));
+  /** What the last save carried. */
+  const saved = async () => {
+    await settle();
+    return bodies.at(-1) as PlannerSettings;
+  };
+  return { bodies, settle, saved };
+}
 
 /** `fetch` as the endpoint answers it: keeps each write and returns everything kept. */
 export function stubEndpoint() {

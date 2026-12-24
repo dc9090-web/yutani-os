@@ -25,7 +25,7 @@ describe("schema", () => {
       "market_prices",
       "multiview_characters",
       "pi_colonies", "pi_colony_checks", "pi_colony_pins",
-      "pi_planet_observations", "pi_resource_observations",
+      "pi_planet_observations", "pi_planner_settings", "pi_resource_observations",
       "sde_alpha_skills",
       "sde_categories", "sde_certificate_skills", "sde_constellations", "sde_dogma_attribute_categories", "sde_dogma_attributes",
       "sde_dogma_effect_modifiers", "sde_dogma_effects", "sde_dogma_units", "sde_groups",

@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
+import { DEFAULT_SETTINGS } from "../../../src/lib/pi/planner/settings.js";
 import { lowsecSystem, PLANET_AB } from "../../pi/planner/fixtures.js";
-import { bodyRows, cell, KEY, names, nameOfRow, NO_OBSERVATIONS, show, stored, systemRow, systems, where } from "./support.js";
+import { bodyRows, cell, names, nameOfRow, NO_OBSERVATIONS, show, stubSettings, systemRow, systems, where } from "./support.js";
 
 const use = (name: string) => screen.getByRole("checkbox", { name: `Use ${name}` });
 const inUse = () => bodyRows(where()).filter((r) => within(r).queryByText("in use")).map(nameOfRow);
-const store = (settings: object) => localStorage.setItem(KEY, JSON.stringify(settings));
+const store = (settings: object) => ({ savedSettings: { ...DEFAULT_SETTINGS, ...settings } });
+let settings: ReturnType<typeof stubSettings>;
+const saved = () => settings.saved();
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  settings = stubSettings();
+});
 
 describe("SystemsTable", () => {
   it("comes between the tables of setups and the plan", () => {
@@ -59,8 +65,7 @@ describe("SystemsTable", () => {
   });
 
   it("shows ten systems until asked for all, and names a ticked one that is not among them", () => {
-    store({ systemIds: [112] });
-    show({ map: Array.from({ length: 12 }, (_, i) => ({ ...lowsecSystem(101 + i, [PLANET_AB]), name: `N${String(i + 1).padStart(2, "0")}` })) });
+    show({ map: Array.from({ length: 12 }, (_, i) => ({ ...lowsecSystem(101 + i, [PLANET_AB]), name: `N${String(i + 1).padStart(2, "0")}` })), ...store({ systemIds: [112] }) });
     expect(names()).toHaveLength(10);
     expect(names()).not.toContain("N12");
     expect(screen.getByText("In use: N12")).toBeInTheDocument();
@@ -68,14 +73,14 @@ describe("SystemsTable", () => {
     expect(names()).toHaveLength(12);
   });
 
-  it("stores ticked systems in the order ticked, and drops an unticked one", () => {
+  it("stores ticked systems in the order ticked, and drops an unticked one", async () => {
     show();
     fireEvent.click(use("Poor"));
     fireEvent.click(use("Rich"));
-    expect(stored().systemIds).toEqual([3, 1]);
+    expect((await saved()).systemIds).toEqual([3, 1]);
     expect(screen.getByText("In use, in this order: Poor, Rich")).toBeInTheDocument();
     fireEvent.click(use("Poor"));
-    expect(stored().systemIds).toEqual([1]);
+    expect((await saved()).systemIds).toEqual([1]);
     expect(use("Poor")).not.toBeChecked();
     expect(use("Rich")).toBeChecked();
     // Ticking is not selecting.
@@ -93,8 +98,7 @@ describe("SystemsTable", () => {
 
   it("takes ten systems at most", () => {
     const map = Array.from({ length: 11 }, (_, i) => ({ ...lowsecSystem(101 + i, [PLANET_AB]), name: `N${i + 1}` }));
-    store({ systemIds: map.slice(0, 10).map((s) => s.id) });
-    show({ map });
+    show({ map, ...store({ systemIds: map.slice(0, 10).map((s) => s.id) }) });
     fireEvent.click(screen.getByRole("button", { name: "Show all 11" }));
     expect(use("N11")).toBeDisabled();
     expect(use("N1")).toBeEnabled();
@@ -103,24 +107,21 @@ describe("SystemsTable", () => {
   });
 
   it("ignores a stored system that is not in range", () => {
-    store({ systemIds: [5, 424242] });
-    show();
+    show(store({ systemIds: [5, 424242] }));
     expect(inUse()).toEqual(["Rich"]);
     fireEvent.click(use("Poor"));
     expect(screen.getByText("In use: Poor")).toBeInTheDocument();
   });
 
-  it("makes room for a tick when ten stored systems are all out of range", () => {
-    store({ systemIds: Array.from({ length: 10 }, (_, i) => 900 + i) });
-    show();
+  it("makes room for a tick when ten stored systems are all out of range", async () => {
+    show(store({ systemIds: Array.from({ length: 10 }, (_, i) => 900 + i) }));
     fireEvent.click(use("Poor"));
     expect(use("Poor")).toBeChecked();
-    expect(stored().systemIds).toEqual([3]);
+    expect((await saved()).systemIds).toEqual([3]);
   });
 
   it("says how far the nearest system is when none is in range", () => {
-    store({ maxJumps: 1 });
-    show();
+    show(store({ maxJumps: 1 }));
     expect(screen.getByText("No low-sec system within 1 jump of Jita. The nearest is 3 jumps away.")).toBeInTheDocument();
     expect(screen.queryByRole("table", { name: "Where" })).toBeNull();
   });

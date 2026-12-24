@@ -1,5 +1,6 @@
 import { PLANETS_SCOPE } from "../../lib/auth/sso.js";
 import { listCharacters } from "../../lib/db/characters.js";
+import { getPlannerSettings } from "../../lib/db/pi-settings.js";
 import { loadPiColonies, loadPiMarket, loadPiObservations, loadPlannerCharacters, loadPlannerSystems } from "../../lib/pages/pi.js";
 import { coloniesPerDay } from "../../lib/pi/colonies/total.js";
 import { Tabs } from "../components/Tabs.js";
@@ -13,8 +14,9 @@ import { ScopeNotice } from "./ScopeNotice.js";
 export default async function PiPage() {
   // The planner's readings include the colonies' own.
   const colonies = await loadPiColonies();
-  const [characters, market, plannerCharacters, systems, observations] = await Promise.all([
+  const [characters, market, plannerCharacters, systems, observations, savedSettings] = await Promise.all([
     listCharacters(), loadPiMarket(), loadPlannerCharacters(), loadPlannerSystems(), loadPiObservations(colonies.colonies),
+    getPlannerSettings(),
   ]);
   const now = Date.now();
 
@@ -27,6 +29,7 @@ export default async function PiPage() {
           <PiPlanner
             market={market} characters={plannerCharacters} systems={systems} observations={observations}
             coloniesPerDay={coloniesPerDay(colonies.colonies, market.products, now)}
+            savedSettings={savedSettings} loadedAt={now}
           />
         ),
       },

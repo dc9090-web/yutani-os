@@ -433,6 +433,13 @@ CREATE TABLE IF NOT EXISTS pi_resource_observations (
   PRIMARY KEY (planet_id, type_id)
 );
 
+-- The PI planner's settings, one row. No row means the defaults.
+CREATE TABLE IF NOT EXISTS pi_planner_settings (
+  id         int PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  settings   jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Each character's planetary colonies as the planets job last read them. The check time is kept
 -- apart so a character with no colonies still shows as read.
 CREATE TABLE IF NOT EXISTS pi_colonies (

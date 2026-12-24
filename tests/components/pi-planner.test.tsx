@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { renderToString } from "react-dom/server";
 import { PiPlanner } from "../../src/app/pi/PiPlanner.js";
 import { SetupPanel } from "../../src/app/pi/SetupPanel.js";
 import { buildingCount, indexProducts } from "../../src/lib/pi/planner/fit.js";
 import { DEFAULT_SETTINGS } from "../../src/lib/pi/planner/settings.js";
 import { buildTables } from "../../src/lib/pi/planner/view.js";
 import type { PiObservations, PiPrice, PlannerCharacter } from "../../src/lib/pi/types.js";
-import { BARREN_TYPE, copyButton, GAS, lastTemplate, stubClipboard, templateMarket, TEMPERATE } from "./pi/support.js";
+import { BARREN_TYPE, copyButton, GAS, lastTemplate, stubClipboard, stubSettings, templateMarket, TEMPERATE } from "./pi/support.js";
 import { marketData, PA, PB, PC, PRODUCTS, SP2, withPrices, XAB, XAC } from "../pi/planner/fixtures.js";
 
 const characters: PlannerCharacter[] = [
@@ -26,15 +25,17 @@ const PRICES: Record<number, Partial<PiPrice>> = {
 const priced = (over: Record<number, Partial<PiPrice>> = {}) => marketData(withPrices(PRODUCTS, { ...PRICES, ...over }));
 const market = priced();
 
-const KEY = "pi.planner";
+/** Each page load is later than the one before, so no test sees another's edits as its own. */
+let pages = 0;
+let settings: ReturnType<typeof stubSettings>;
+const saved = () => settings.saved();
 /** The tests of the systems have a map: see `pi/`. */
-const noMap = { systems: [], observations: { planets: [], resources: [] } as PiObservations, coloniesPerDay: null };
+const noMap = { systems: [], observations: { planets: [], resources: [] } as PiObservations, coloniesPerDay: null, savedSettings: null, get loadedAt() { return ++pages; } };
 const show = (data = market) => render(<PiPlanner market={data} characters={characters} {...noMap} />);
 const setups = () => screen.getByRole("table", { name: "What to make" });
 const chains = () => screen.getByRole("table", { name: "Make it all yourself" });
 const bodyRows = (table: HTMLElement) => within(table).getAllByRole("row").slice(1);
 const panel = () => screen.queryByRole("region", { name: /^(Extract|Factory|Make it all yourself): / });
-const stored = () => JSON.parse(localStorage.getItem(KEY)!) as Record<string, unknown>;
 const profitOf = (row: HTMLElement) => row.querySelector('[data-label="Profit"]')!.textContent;
 
 /** "−1.2M" → −1.2, "860k" → 0.86. */
@@ -43,7 +44,10 @@ function millions(text: string): number {
   return (minus ? -1 : 1) * Number(figure) * { M: 1, k: 1e-3, "": 1e-6 }[unit as "M"];
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  settings = stubSettings();
+});
 
 describe("PiPlanner", () => {
   it("sums up the default selection and its seller", () => {
@@ -73,11 +77,11 @@ describe("PiPlanner", () => {
     expect(screen.queryByText(/left out/)).toBeNull();
   });
 
-  it("re-ranks when selling switches to orders, and remembers it", () => {
+  it("re-ranks when selling switches to orders, and remembers it", async () => {
     show();
     fireEvent.click(screen.getByRole("radio", { name: "Orders" }));
     expect(profitOf(bodyRows(setups())[0]!)).toBe("8.11M");
-    expect(stored().selling).toBe("orders");
+    expect((await saved()).selling).toBe("orders");
   });
 
   it("sorts by a clicked numeric header, and the other way on a second click", () => {
@@ -301,13 +305,13 @@ describe("PiPlanner", () => {
     expect(panel()).toHaveTextContent("Factory: Refined AB");
   });
 
-  it("asks for a character when none is ticked", () => {
+  it("asks for a character when none is ticked", async () => {
     show();
     fireEvent.click(screen.getByRole("checkbox", { name: /^Alice/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /^Bob/ }));
     expect(screen.getByText("Select at least one character to rank setups.")).toBeInTheDocument();
     expect(screen.queryAllByRole("table")).toHaveLength(0);
-    expect(stored().characterIds).toEqual([]);
+    expect((await saved()).characterIds).toEqual([]);
   });
 
   it("explains why nobody is selected by default", () => {
@@ -349,38 +353,37 @@ describe("PiPlanner", () => {
     expect(panel()).toBeNull();
   });
 
-  it("changes the seller", () => {
+  it("changes the seller", async () => {
     show();
     fireEvent.change(screen.getByRole("combobox", { name: "Seller" }), { target: { value: "2" } });
     expect(screen.getByText(/^2 characters/)).toHaveTextContent("seller Bob (sales tax 4.2%, broker 1.8%)");
-    expect(stored().sellerId).toBe(2);
+    expect((await saved()).sellerId).toBe(2);
   });
 
-  it("reads percentages as percentages", () => {
+  it("reads percentages as percentages", async () => {
     show();
     fireEvent.change(screen.getByLabelText(/^High-sec owner tax/), { target: { value: "5" } });
-    expect(stored().highsecOwnerTax).toBeCloseTo(0.05, 12);
+    expect((await saved()).highsecOwnerTax).toBeCloseTo(0.05, 12);
     expect(screen.getByText(/^2 characters/)).toHaveTextContent("high-sec customs 10% for Alice");
   });
 
-  it.each(["", "0", "99", "-1"])("keeps the last valid setting while a field holds %j", (value) => {
+  it.each(["", "0", "99", "-1"])("keeps the last valid setting while a field holds %j", async (value) => {
     show();
     const reset = screen.getByLabelText("Reset every");
     fireEvent.change(reset, { target: { value: "7" } });
     const summary = bodyRows(setups())[0]!.textContent;
     fireEvent.change(reset, { target: { value } });
     expect(reset).toHaveAttribute("aria-invalid", "true");
-    expect(stored().resetDays).toBe(7);
+    expect((await saved()).resetDays).toBe(7);
     expect(bodyRows(setups())[0]!.textContent).toBe(summary);
     fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
     expect(screen.getByLabelText("Reset every")).toHaveValue(3);
     expect(screen.getByLabelText("Reset every")).not.toHaveAttribute("aria-invalid");
-    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(await saved()).toBeNull();
   });
 
-  it.each(["{broken", '{"resetDays":99,"lowsecTax":-3,"sellerId":424242}'])("falls back to the defaults for %s", (raw) => {
-    localStorage.setItem(KEY, raw);
-    show();
+  it("falls back to the defaults for stored settings that name no character", () => {
+    render(<PiPlanner market={market} characters={characters} {...noMap} savedSettings={{ ...DEFAULT_SETTINGS, sellerId: 424242 }} />);
     expect(screen.getByLabelText("Reset every")).toHaveValue(3);
     expect(screen.getByLabelText(/^Low-sec customs tax/)).toHaveValue(10);
     expect(screen.getByRole("combobox", { name: "Seller" })).toHaveValue("");
@@ -388,7 +391,7 @@ describe("PiPlanner", () => {
     expect(profitOf(bodyRows(setups())[0]!)).toBe("4.93M");
   });
 
-  it.each(["", "0", "13", "2.5"])("searches as far as the last valid distance while the field holds %j", (value) => {
+  it.each(["", "0", "13", "2.5"])("searches as far as the last valid distance while the field holds %j", async (value) => {
     show();
     const within = screen.getByLabelText("Search within");
     expect(within).toHaveValue(6);
@@ -396,27 +399,27 @@ describe("PiPlanner", () => {
     fireEvent.change(within, { target: { value: "8" } });
     fireEvent.change(within, { target: { value } });
     expect(within).toHaveAttribute("aria-invalid", "true");
-    expect(stored().maxJumps).toBe(8);
+    expect((await saved()).maxJumps).toBe(8);
   });
 
-  it.each(["", "0", "0.05", "101"])("keeps the last valid market share cap while the field holds %j", (value) => {
+  it.each(["", "0", "0.05", "101"])("keeps the last valid market share cap while the field holds %j", async (value) => {
     show();
     const cap = screen.getByLabelText("Market share cap");
     expect(cap).toHaveValue(5);
     fireEvent.change(cap, { target: { value: "0.1" } });
-    expect(stored().shareCap).toBe(0.001);
+    expect((await saved()).shareCap).toBe(0.001);
     fireEvent.change(cap, { target: { value } });
     expect(cap).toHaveAttribute("aria-invalid", "true");
-    expect(stored().shareCap).toBe(0.001);
+    expect((await saved()).shareCap).toBe(0.001);
   });
 
-  it("switches where the factories get their inputs, which leaves the tables alone", () => {
+  it("switches where the factories get their inputs, which leaves the tables alone", async () => {
     show();
     const before = setups().textContent;
     const inputs = within(screen.getByRole("radiogroup", { name: "Factory inputs" }));
     expect(inputs.getByRole("radio", { name: "Bought in Jita" })).toBeChecked();
     fireEvent.click(inputs.getByRole("radio", { name: "Own extraction only" }));
-    expect(stored().inputs).toBe("own");
+    expect((await saved()).inputs).toBe("own");
     expect(setups().textContent).toBe(before);
   });
 
@@ -450,17 +453,6 @@ describe("PiPlanner", () => {
     expect(screen.getByText("1 setup left out: a price is missing")).toBeInTheDocument();
   });
 
-  it("applies stored settings after mount, while the server renders the defaults", () => {
-    localStorage.setItem(KEY, '{"selling":"orders"}');
-    const page = document.createElement("div");
-    page.innerHTML = renderToString(<PiPlanner market={market} characters={characters} {...noMap} />);
-    expect(within(page).getByRole("radio", { name: "Instant" })).toHaveAttribute("checked");
-    expect(within(page).getByRole("radio", { name: "Orders" })).not.toHaveAttribute("checked");
-    show();
-    expect(screen.getByRole("radio", { name: "Orders" })).toBeChecked();
-    expect(profitOf(bodyRows(setups())[0]!)).toBe("8.11M");
-  });
-
   describe("the Copy template buttons", () => {
     const press = (row: HTMLElement) => act(async () => { fireEvent.click(copyButton(row)); });
     const choose = (typeId: number) => fireEvent.change(screen.getByRole("combobox", { name: "Factory planets" }), { target: { value: String(typeId) } });
@@ -492,7 +484,7 @@ describe("PiPlanner", () => {
       show(templateMarket);
       expect(screen.getByRole("combobox", { name: "Factory planets" })).toHaveValue(String(BARREN_TYPE));
       choose(GAS);
-      expect(stored().factoryPlanetTypeId).toBe(GAS);
+      expect((await saved()).factoryPlanetTypeId).toBe(GAS);
       await press(bodyRows(setups())[0]!);
       expect(lastTemplate(writeText)).toMatchObject({ Cmt: "Yutani · Factory Refined AB · Gas · L5", Pln: GAS });
     });

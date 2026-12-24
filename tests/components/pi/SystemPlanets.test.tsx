@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { lowsecSystem, PLANET_AB, RA, RB } from "../../pi/planner/fixtures.js";
-import { bodyOf, cell, NO_OBSERVATIONS, show, stubEndpoint, systemRow } from "./support.js";
+import { bodyOf, cell, NO_OBSERVATIONS, show, stubEndpoint, stubSettings, systemRow } from "./support.js";
 
 const planets = () => screen.queryByRole("table", { name: /^Planets in/ });
 const pick = (name: string) => fireEvent.click(within(systemRow(name)).getByRole("button", { name }));
@@ -12,7 +12,8 @@ const fold = (name: string) => within(planetRow(name)).getByRole("button", { nam
 const pickAndOpen = (system: string, ...folded: string[]) => { pick(system); for (const name of folded) fireEvent.click(fold(name)); };
 const enter = (field: HTMLElement, value: string) => { fireEvent.change(field, { target: { value } }); fireEvent.blur(field); };
 
-beforeEach(() => { localStorage.clear(); vi.spyOn(console, "error").mockImplementation(() => {}); });
+// The tests that save readings stub the endpoint for those over this one.
+beforeEach(() => { localStorage.clear(); stubSettings(); vi.spyOn(console, "error").mockImplementation(() => {}); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("SystemPlanets", () => {

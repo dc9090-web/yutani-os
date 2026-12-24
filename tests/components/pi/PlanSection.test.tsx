@@ -6,7 +6,7 @@ import { indexProducts } from "../../../src/lib/pi/planner/fit.js";
 import type { PlanWarning } from "../../../src/lib/pi/planner/plan.js";
 import { DEFAULT_SETTINGS } from "../../../src/lib/pi/planner/settings.js";
 import { lowsecSystem, PLANET_AB, plannerCharacter, PRODUCTS, RA, RB, SP2, XAB, XAC } from "../../pi/planner/fixtures.js";
-import { BARREN_TYPE, cell, copyButton, KEY, lastTemplate, marketWith, NO_OBSERVATIONS, show, stubClipboard, templateMarket } from "./support.js";
+import { BARREN_TYPE, cell, copyButton, lastTemplate, marketWith, NO_OBSERVATIONS, show, stubClipboard, stubSettings, templateMarket } from "./support.js";
 
 const section = () => screen.getByRole("region", { name: "The plan" });
 const block = (name: string) => within(section()).getByRole("table", { name });
@@ -15,7 +15,7 @@ const text = (name?: string) => slots(name).map((r) => r.textContent);
 const total = (label: string) => within(section()).getByText(label, { selector: "dt" }).nextElementSibling!.textContent!;
 const warnings = () => within(within(section()).getByRole("list", { name: "Warnings" })).getAllByRole("listitem").map((li) => li.textContent);
 const panel = () => screen.queryByRole("region", { name: /^(Extract|Factory): / });
-const store = (settings: object) => localStorage.setItem(KEY, JSON.stringify(settings));
+const store = (settings: object) => ({ savedSettings: { ...DEFAULT_SETTINGS, ...settings } });
 const million = (t: string) => Number(/^([\d.]+)M\*?$/.exec(t)![1]);
 /** The hauling of a row in m³, in and out. */
 const haul = (row: HTMLElement) => {
@@ -29,7 +29,10 @@ const thin = () => marketWith({ [XAB]: { buyVolume: 200_000 }, [XAC]: { buyVolum
 /** Enough planets of one system for a whole refined chain. */
 const wide = { map: [{ ...lowsecSystem(8, Array<number>(14).fill(PLANET_AB)), name: "Wide" }], characters: [plannerCharacter(1, "Alice", { planets: 16 })] };
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  stubSettings();
+});
 
 describe("PlanSection", () => {
   it("gives every slot a row and adds them up", () => {
@@ -183,8 +186,7 @@ describe("PlanSection", () => {
   });
 
   it("adds up its rows when nothing is bought too", () => {
-    store({ inputs: "own" });
-    show(wide);
+    show({ ...wide, ...store({ inputs: "own" }) });
     const sum = (of: (row: HTMLElement) => number) => slots().filter((r) => r.textContent !== "Empty").reduce((n, r) => n + of(r), 0);
     expect(slots()).toHaveLength(16);
     expect(Math.abs(million(total("Profit per day")) - sum((r) => million(cell(r, "Profit")!)))).toBeLessThan(0.09);
@@ -194,21 +196,18 @@ describe("PlanSection", () => {
   });
 
   it("has no note on goods moved between planets while no chain is placed", () => {
-    store({ inputs: "own" });
-    show();
+    show(store({ inputs: "own" }));
     expect(section()).not.toHaveTextContent("share of the");
     expect(section()).not.toHaveTextContent("Hauling counts goods");
   });
 
   it("says when a whole chain does not fit", () => {
-    store({ inputs: "own" });
-    show();
+    show(store({ inputs: "own" }));
     expect(warnings().join("\n")).toMatch(/: a full chain needs \d+ planets, more than this plan can give it\./);
   });
 
   it("plans factories only without a system in range", () => {
-    store({ maxJumps: 1 });
-    show();
+    show(store({ maxJumps: 1 }));
     expect(warnings()).toContain("No low-sec system chosen: extraction has nowhere to go.");
     expect(slots()).toHaveLength(5);
   });
@@ -240,8 +239,7 @@ describe("PlanSection", () => {
 
   it("has a template for every planet of a chain too", async () => {
     const writeText = stubClipboard();
-    store({ inputs: "own" });
-    show({ ...wide, data: templateMarket, characters: [plannerCharacter(1, "Alice", { planets: 16, ccLevel: 4 })] });
+    show({ ...wide, data: templateMarket, characters: [plannerCharacter(1, "Alice", { planets: 16, ccLevel: 4 })], ...store({ inputs: "own" }) });
     const chain = slots().filter((r) => r.textContent!.includes("share of the"));
     expect(chain.length).toBeGreaterThan(5);
     const kinds = new Set<number>();

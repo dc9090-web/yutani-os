@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ColoniesTotal } from "../../lib/pi/colonies/total.js";
 import { indexProducts } from "../../lib/pi/planner/fit.js";
 import { indexObservations } from "../../lib/pi/planner/observations.js";
-import { DEFAULT_SETTINGS, parseSettings, type PlannerSettings } from "../../lib/pi/planner/settings.js";
+import type { PlannerSettings } from "../../lib/pi/planner/settings.js";
 import type { Assumption } from "../../lib/pi/planner/setups.js";
 import { chosenSystems, scoreSystems } from "../../lib/pi/planner/systems.js";
 import { assumptionText, buildContext, buildTables, DEFAULT_MIN_LEVEL, planFor, selectedCharacters, sellerOf, slotsWithKeys, toggleSystem } from "../../lib/pi/planner/view.js";
@@ -16,12 +16,10 @@ import { PlanSection } from "./PlanSection.js";
 import { PlannerSettingsBar } from "./PlannerSettingsBar.js";
 import { ChainPanel, SetupPanel } from "./SetupPanel.js";
 import { SetupsTable } from "./SetupsTable.js";
-import { forget, store, storedJson } from "./storage.js";
 import { SystemPlanets } from "./SystemPlanets.js";
 import { SystemsTable } from "./SystemsTable.js";
 import { useObservations } from "./use-observations.js";
-
-const SETTINGS_KEY = "pi.planner";
+import { usePlannerSettings } from "./use-planner-settings.js";
 
 /** The row whose panel is open: a setup by its id, a chain by its product, or a slot of the plan by its key. */
 type Open = { setup: string } | { chain: number } | { slot: string };
@@ -29,10 +27,9 @@ type Open = { setup: string } | { chain: number } | { slot: string };
 /**
  * The PI page's Planner tab: the settings, every way to run one planet ranked by profit, what the same
  * products earn when nothing is bought, the low-sec systems to extract in, and the plan for every planet.
- * The settings are remembered in the browser and, like the Market tab's, read after hydration, so the
- * first client render matches the server's.
+ * The settings are kept on the server, which hands them to the page.
  */
-export function PiPlanner({ market, characters, systems, observations: loaded, coloniesPerDay }: {
+export function PiPlanner({ market, characters, systems, observations: loaded, coloniesPerDay, savedSettings, loadedAt }: {
   market: PiMarketData;
   characters: PlannerCharacter[];
   /** Within the widest search distance; empty until the map is imported. */
@@ -41,14 +38,16 @@ export function PiPlanner({ market, characters, systems, observations: loaded, c
   observations: PiObservations;
   /** What the colonies make now; null when there are none. */
   coloniesPerDay: ColoniesTotal | null;
+  /** The stored settings; null when none are. */
+  savedSettings: PlannerSettings | null;
+  /** When the page was loaded. */
+  loadedAt: number;
 }) {
-  const [settings, setSettings] = useState<PlannerSettings>(DEFAULT_SETTINGS);
+  const { settings, change: changeSettings, reset: resetSettings, failed: notSaved } = usePlannerSettings(savedSettings, loadedAt);
   const { selected: open, select, opener, close } = usePanel<Open>();
   /** The system whose planets are listed. */
   const [systemId, setSystemId] = useState<number | null>(null);
   const { observations, save, failed, forget: forgetFailed } = useObservations(loaded);
-
-  useEffect(() => { setSettings(parseSettings(storedJson(SETTINGS_KEY))); }, []);
 
   // The docked panel can open on top of the row that was just clicked; the stylesheet's scroll margin
   // brings the row out above it.
@@ -67,14 +66,12 @@ export function PiPlanner({ market, characters, systems, observations: loaded, c
   if (market.products.length === 0) return <PiLoading />;
 
   const change = (next: PlannerSettings) => {
-    setSettings(next);
-    store(SETTINGS_KEY, JSON.stringify(next));
+    changeSettings(next);
     // With nobody left there are no rows; what was open must not come back with the next character.
     if (selectedCharacters(characters, next).length === 0) { select(null); setSystemId(null); }
   };
   const reset = () => {
-    setSettings(DEFAULT_SETTINGS);
-    forget(SETTINGS_KEY);
+    resetSettings();
     select(null);
     setSystemId(null);
   };
@@ -95,6 +92,7 @@ export function PiPlanner({ market, characters, systems, observations: loaded, c
   return (
     <>
       <PlannerSettingsBar settings={settings} characters={characters} planetTypes={planetTypes} selected={selected} onChange={change} onReset={reset} />
+      {notSaved ? <p role="status" className="yo-bad">Settings not saved</p> : null}
       {owner === null ? (
         <p className="yo-empty">
           {settings.characterIds === null
